@@ -405,12 +405,13 @@ const T3 = {};
   };
   T3.spin = () => { cam.tTheta += Math.PI; };
   T3.cam = cam;
-  T3.screenOf = i => { const p = sqPos(i).project(camera), rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
+  T3.screenOf = i => { camera.updateMatrixWorld(); const p = sqPos(i).project(camera), rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
 
   // ---------- ponteiro: clique escolhe, arrastar gira, roda aproxima ----------
   function pick(e) {
     const rc = renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+    camera.updateMatrixWorld(); pieceLayer.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(); ray.setFromCamera(v, camera);
     const hit = ray.intersectObjects(pieceLayer.children, true)[0];
     if (hit) { let o = hit.object; while (o && o.userData.sq === undefined) o = o.parent; if (o) return o.userData.sq; }

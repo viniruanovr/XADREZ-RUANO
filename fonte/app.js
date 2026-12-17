@@ -196,7 +196,7 @@ $('soloGo').onclick = () => {
   G.mode = 'cpu'; G.human = $('sideSel').value; G.level = +$('lvlSel').value; G.flipped = G.human === 'b';
   $('startModal').classList.remove('on'); newGame();
 };
-$('mp1Go').onclick = hostGame;
+$('mp1Go').onclick = () => hostGame();
 $('mp2Go').onclick = () => joinGame(parseCode($('mp2Code').value));
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
@@ -312,15 +312,17 @@ function wire(c) {
   c.on('data', d => { if (d && d.t === 'full') applyRemote(d.mv); });
   c.on('close', () => { G.conn = null; renderSide(); });
 }
-function hostGame() {
+function hostGame(tries = 0) {
   if (typeof Peer === 'undefined') { $('mp1Box').textContent = 'O multiplayer precisa de internet. Confira a conexão e recarregue a página.'; return; }
   destroyPeer();
   const code = Math.random().toString(36).slice(2, 8);
   G.mode = 'online'; G.human = 'w'; G.flipped = false; G.room = code;
   newGame();
   $('mp1Box').textContent = 'Criando sala…';
-  peer = new Peer(ROOM_PREFIX + code);
+  let opened = false;
+  const me = peer = new Peer(ROOM_PREFIX + code);
   peer.on('open', () => {
+    opened = true;
     $('mp1Box').innerHTML = 'Mande este link para o seu amigo:<br><input readonly id="mp1Link" value="' + linkFor(code) + '" style="width:100%;margin:6px 0;border:2px solid #2A1A10;border-radius:8px;padding:5px;font:inherit"><div class="row"><button class="btn amar" id="mp1Copy">Copiar link</button><span>Aguardando seu amigo…</span></div>';
     $('mp1Copy').onclick = () => { copyLink(code); $('mp1Copy').textContent = 'Copiado!'; };
     renderSide();
@@ -334,7 +336,14 @@ function hostGame() {
       renderSide();
     });
   });
-  peer.on('error', err => { $('mp1Box').textContent = 'Não foi possível criar a sala (' + err.type + '). Tente de novo.'; });
+  peer.on('disconnected', () => { try { if (peer === me && !me.destroyed) me.reconnect(); } catch (e) { } });
+  peer.on('error', err => {
+    if (peer !== me) return;
+    if (err.type === 'peer-unavailable') return; // erro de outro par, não da sala
+    if (!opened && tries < 3) { setTimeout(() => hostGame(tries + 1), 600); return; }
+    if (opened) return; // sala já criada: o que acontecer depois é tratado pela conexão
+    $('mp1Box').textContent = 'Não foi possível criar a sala (' + err.type + '). Tente de novo.';
+  });
 }
 function joinGame(code) {
   if (!code) { $('mp2Box').textContent = 'Cole o link ou o código da sala.'; return; }
