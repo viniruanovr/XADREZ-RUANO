@@ -580,16 +580,20 @@ const T3 = {};
     g.add(S(.026, '#5A2E1A', 0, T2 + .365, .17, 1.2, .8, 1));
     // rosetas
     const spots = [];
-    const ell = (cx, cy, cz, rx, ry, rz, n, seed, zmin) => {
+    const ell = (cx, cy, cz, rx, ry, rz, n, seed, zmin, ok = () => true) => {
       for (let i = 0; i < n; i++) {
         const u = ((i * 0.618 + seed) % 1), v = ((i * 0.381 + seed * 1.7) % 1);
         const th = u * Math.PI * 2, ph = .35 + v * 1.9;
         const nx = Math.sin(ph) * Math.cos(th), ny = Math.cos(ph), nz = Math.sin(ph) * Math.sin(th);
-        if (nz > zmin) spots.push([cx + nx * rx, cy + ny * ry, cz + nz * rz, i % 3 === 0 ? .022 : .015]);
+        if (nz > zmin && ok(nx, ny, nz)) spots.push([cx + nx * rx, cy + ny * ry, cz + nz * rz, i % 3 === 0 ? .022 : .015]);
       }
     };
     ell(0, T2 + .14, -.03, .151, .168, .151, 55, .13, -0.35);
-    ell(0, T2 + .4, .02, .15, .124, .131, 26, .41, 0.05);
+    ell(0, T2 + .4, .02, .15, .124, .131, 30, .41, -0.6, (nx, ny, nz) => ny > .35 && nz < .75 || Math.abs(nx) > .8);
+    for (const sx of [-1, 1]) {
+      [[.12, .2, .06], [.14, .1, .03], [.1, .04, .1], [.065, .15, .13], [.065, .07, .14], [.1, .29, .07], [.115, .38, .07], [.05, .47, .085]].forEach(([x, y, z], k) => spots.push([sx * x, T2 + y, z, k % 2 ? .016 : .021]));
+    }
+    spots.push([0, T2 + .49, .07, .014]);
     spots.forEach(([x, y, z, r]) => {
       const n = new THREE.Vector3(x, y - (y > T2 + .3 ? T2 + .4 : T2 + .14), z - (y > T2 + .3 ? .02 : -.03)).normalize();
       const sp = S(r * 1.25, '#9E5E16', x, y, z, 1, 1, .5); sp.lookAt(sp.position.clone().add(n)); g.add(sp);
