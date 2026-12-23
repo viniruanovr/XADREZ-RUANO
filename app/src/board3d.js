@@ -365,15 +365,22 @@ const som=k=>k==='pulo'?tone([150,230],.05,'triangle'):k==='passo'?tone([118],.0
 if(Clay.lab?Clay.lado:cine&&Clay.cine){
   // câmera de lado: do lado do caminho que já está mais perto de quem olha
   const meio=A.clone().lerp(B,.5),n=new THREE.Vector3(-u.z,0,u.x);if(n.dot(camera.position.clone().sub(meio))<0)n.negate();
-  const r=(3.1+L*.22)*Math.max(1,1/camera.aspect);lado={peso:0,pos:new THREE.Vector3(),olha:meio.clone(),meio,n,r};
+  const r=(3.1+L*.22)*Math.max(1,1/camera.aspect);
+  lado={peso:0,pos:new THREE.Vector3(),olha:meio.clone(),meio,n,r};
 }
 const eu=lado;
+// peças no meio do caminho entre a câmera e a cena: sobe para olhar por cima delas
+const altoCamera=()=>{
+  const w=new THREE.Vector3(),{n,r}=eu;let tapa=0;
+  for(const e of [0,.5,1])for(const c of pieceLayer.children){if(c===o)continue;w.copy(c.position).sub(A).addScaledVector(u,-L*e);const d=w.dot(n);if(d>.45&&d<r&&Math.abs(w.dot(u))<.55)tapa++}
+  return .46+Math.min(.5,tapa*.13)
+};
 return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
   const s=t*cena.dur;poe(s);coroa(s);foco=aqui;
   while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
   for(const p of sopro){if(p.t<0)p.t=s;const e=Math.min(1,(s-p.t)/.32);p.s.position.set(p.x+Math.sin(p.a)*.3*e,.05+.13*e,p.z+Math.cos(p.a)*.3*e);p.s.scale.copy(p.s.userData.r).multiplyScalar(Math.max(.001,Math.sin(Math.PI*Math.min(1,.25+e*.75))))}
   if(import.meta.env?.DEV&&T3.perto&&eu){eu.peso=1;eu.olha.copy(aqui).setY(.5);eu.pos.copy(aqui).add(new THREE.Vector3(Math.abs(u.z)>.5?3.6:1.2,1.3,Math.abs(u.z)>.5?.6:3.4));return}
-  if(eu){eu.peso=ease(sat(t/.16))*ease(sat((1-t)/.14));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5);eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*.46)}
+  if(eu){if(t>0)eu.sobe??=altoCamera();eu.peso=ease(sat(t/.16))*ease(sat((1-t)/.14));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5);eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*(eu.sobe??.46))}
 },fim(){
   velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
   b.coroa.position.copy(b.coroaBase);b.coroa.rotation.set(0,0,0);b.aplica(SENTADA);atores.get(o).mem.v=null;o.userData.anim=false;if(lado===eu)lado=null;foco=null;done()
