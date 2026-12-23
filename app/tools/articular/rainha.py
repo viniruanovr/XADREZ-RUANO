@@ -7,8 +7,9 @@ S, P, N, C = carregar(glb, jpg)
 # ---- cortes ----
 Y, DESCE = .2255, .0085                                     # corte sob as patas; depois a onca desce para encostar no topo do tronco
 tronco = maior(S ^ caixa(-1, 1, -1, .2148, -1, 1))
-EIXO = np.array([0, 1, -.375]); EIXO /= np.linalg.norm(EIXO); CC = np.array([.007, .905, -.005])
-regiao = torno([(0, 0), (.0553, 0), (.0575, .02), (.0588, .03), (.063, .04), (.088, .046), (.088, .2), (0, .2)], CC, EIXO)
+EIXO = np.array([0, 1, -.375]); EIXO /= np.linalg.norm(EIXO); CC = np.array([.011, .905, -.005]) - .010 * np.cross(EIXO, [1, 0, 0])                 # centro da coroa
+PERFIL = [(0, -.003), (.0555, -.003), (.0575, .015), (.062, .028), (.088, .036), (.088, .2), (0, .2)]
+regiao = torno(PERFIL, CC, EIXO) + torno([(max(0, a - .003), b) for a, b in PERFIL], CC - .009 * np.cross(EIXO, [1, 0, 0]), EIXO)
 coroa = maior(S ^ regiao)
 linha = curva([(.045, .372, -.142), (.045, .325, -.158), (.043, .28, -.164), (.025, .248, -.166), (-.03, .243, -.154), (-.09, .243, -.108), (-.13, .243, -.055), (-.148, .243, .005), (-.143, .243, .06), (-.122, .244, .1), (-.1, .244, .112)], 70)
 raio = np.interp(np.linspace(0, 1, 70), [0, .15, .3, .9, 1], [.026, .031, .032, .0325, .030])
@@ -64,7 +65,7 @@ def cor(p, X, c, longe, n):
         madeira = np.array([196, 104, 62.]) * (.80 + .20 * an)[:, None] * (1 - .25 * bor)[:, None]; c = np.where(topo[:, None], madeira, c)
     if p in ('corpo', 'rabo'):
         # o que nao existia na escultura (cortes, encaixes) e o que trouxe cor da coroa ou do tronco vira pelo
-        amarelo = (y > .885) & (c[:, 1] > .64 * r) & (c[:, 2] < .4 * r) & (np.linalg.norm(X - CC, axis=1) < .075)
+        amarelo = (y > .865) & (c[:, 1] > .60 * r) & (c[:, 2] < .45 * r) & (np.linalg.norm(X - CC, axis=1) < .066)
         tijolo = (y < .24) & (c[:, 2] > .115 * r) & (c[:, 1] < .5 * r) & (r > 45)
         # pele nova para o que a escultura escondia: empresta as manchas de uma area vizinha a vista
         n1, fonte = np.zeros(len(X), bool), X.copy()

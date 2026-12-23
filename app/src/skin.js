@@ -28,7 +28,13 @@ export async function loadSkin(id, onProgress = () => {}) {
         gltf.loadAsync(dir + p.arquivo + '.glb'), map(p.arquivo + '.webp', true), map(p.arquivo + '-verde.webp', true), map(p.arquivo + '-n.webp')
       ]);
       const mat = m => new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalMapType: p.boneco ? THREE.TangentSpaceNormalMap : THREE.ObjectSpaceNormalMap, roughness: .82, metalness: 0 });
-      models[key] = { scene: g.scene, altura: p.altura, boneco: p.boneco, mats: { w: mat(w), b: mat(b) } };
+      const m = models[key] = { scene: g.scene, altura: p.altura, boneco: p.boneco, mats: { w: mat(w), b: mat(b) } };
+      // corpo usado só para correr; sem ele a peça ainda joga, deslizando
+      if (p.corrida) {
+        const f = p.corrida, [c, cw, cb, cn] = await Promise.all([gltf.loadAsync(dir + f + '.glb'), map(f + '.webp', true), map(f + '-verde.webp', true), map(f + '-n.webp')]);
+        const pele = t => new THREE.MeshStandardMaterial({ map: t, normalMap: cn, roughness: .82, metalness: 0 });
+        m.corrida = { scene: c.scene, mats: { w: pele(cw), b: pele(cb) } };
+      }
     } catch (e) { console.warn('modelo não carregou:', key, e); }
     onProgress(++done / list.length);
   }));
@@ -43,5 +49,11 @@ export function skinPiece(code) {
   g.userData.boneco = m.boneco;
   g.traverse(o => { if (o.isMesh) { o.material = m.mats[code[0]]; o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
   g.scale.multiplyScalar(m.altura);
+  return g;
+}
+export function skinCorrida(code) {
+  const c = SKIN.models[code[1]]?.corrida; if (!c) return null;
+  const g = clonaBoneco(c.scene); g.name = 'corredora';
+  g.traverse(o => { if (o.isMesh) { o.material = c.mats[code[0]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
   return g;
 }

@@ -9,7 +9,7 @@ const quat = (x, y, z, out) => out.setFromEuler(E.set(x * RAD, y * RAD, z * RAD,
 export class Molde {
   constructor(ficha) {
     this.ossos = Object.keys(ficha.ossos).filter(n => !ficha.rabo.includes(n));
-    this.pai = ficha.ossos; this.rabo = ficha.rabo; this.ponta = ficha.ponta;
+    this.pai = ficha.ossos; this.rabo = ficha.rabo; this.ponta = ficha.ponta; this.repouso = ficha.repouso;
     this.n = 3 + this.ossos.length * 3 + this.rabo.length * 2;
     this.i = {}; this.ossos.forEach((n, k) => this.i[n] = 3 + k * 3); this.rabo.forEach((n, k) => this.i[n] = 3 + this.ossos.length * 3 + k * 2);
   }
@@ -23,7 +23,7 @@ export class Molde {
       else if (typeof p === 'number') { v[k] = p; }
       else v.set(p, k);
     }
-    this.rabo.forEach((n, k) => v.set(d.rabo ? d.rabo[Math.min(k, d.rabo.length - 1)] : this.repouso?.[k] || [0, 0], this.i[n]));
+    this.rabo.forEach((n, k) => v.set(d.rabo ? d.rabo[Math.min(k, d.rabo.length - 1)] : this.repouso[k], this.i[n]));
     return v;
   }
 }
@@ -37,12 +37,6 @@ export function roteiro(out, chaves, t) {
   const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return mistura(out, a[1], b[1], (b[2] || suave)(u));
 }
 
-// troca esquerda e direita de uma descrição
-export function espelho(d) {
-  const o = {}, vira = p => typeof p === 'number' || !p ? p : [p[0], -p[1], -p[2]];
-  for (const n in d) o[n.endsWith('E') ? n.slice(0, -1) + 'D' : n.endsWith('D') ? n.slice(0, -1) + 'E' : n] = n === 'rabo' ? d[n] : vira(d[n]);
-  return o;
-}
 export const rampa = (t, a, b) => suave(Math.min(1, Math.max(0, (t - a) / (b - a))));
 // salto de altura a até b, com "pico" acima da reta entre as duas
 export function arco(t, t0, t1, a, b, pico) { const u = Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); return a + (b - a) * u + pico * 4 * u * (1 - u); }
@@ -59,24 +53,27 @@ export function trilho(p) {
   };
 }
 
-// coroa solta: segue o movimento real da cabeça, sobe quando ela desce rápido e quica na volta.
+// coroa solta: segue o movimento real da cabeça, sobe um pouco quando ela desce rápido e quica na volta.
 // passa a cena inteira antes de tocar, para o resultado não depender da velocidade do aparelho.
-export function ensaiaCoroa(b, poe, dur, escala) {
-  const N = Math.ceil(dur * 90) + 1, dt = dur / (N - 1), p = [], ax = [], cab = b.coroa.parent, z = new THREE.Vector3();
-  for (let i = 0; i < N; i++) { poe(i * dt); cab.updateWorldMatrix(true, false); p.push(new THREE.Vector3().setFromMatrixPosition(cab.matrixWorld)); ax.push(z.setFromMatrixColumn(cab.matrixWorld, 2).clone().normalize()); }
-  const h = new Float32Array(N), g = new Float32Array(N), sub = 6, s = dt / sub; let y = 0, v = 0, a = 0, w = 0;
+// poe(t) põe a cena no instante t e diz em que cabeça a coroa está: { cabeca, base }
+export function ensaiaCoroa(coroa, poe, dur, escala) {
+  const N = Math.ceil(dur * 90) + 1, dt = dur / (N - 1), p = [], ax = [], z = new THREE.Vector3();
+  for (let i = 0; i < N; i++) { const { cabeca, base } = poe(i * dt); cabeca.updateWorldMatrix(true, false); p.push(base.clone().applyMatrix4(cabeca.matrixWorld)); ax.push(z.setFromMatrixColumn(cabeca.matrixWorld, 2).clone().normalize()); }
+  // tira o tremor da amostragem antes de derivar
+  for (let v = 0; v < 2; v++) for (let i = 1, a = p[0].clone(); i < N - 1; i++) { const c = p[i].clone(); p[i].multiplyScalar(2).add(a).add(p[i + 1]).divideScalar(4); a = c; }
+  const h = new Float32Array(N), g = new Float32Array(N), sub = 6, s = dt / sub, TETO = .05; let y = 0, v = 0, a = 0, w = 0;
   for (let i = 1; i < N - 1; i++) {
-    const ay = Math.max(-150, Math.min(150, (p[i + 1].y - 2 * p[i].y + p[i - 1].y) / dt / dt)), l = Math.max(0, i - 3), r = Math.min(N - 1, i + 3);
+    const ay = Math.max(-60, Math.min(60, (p[i + 1].y - 2 * p[i].y + p[i - 1].y) / dt / dt)), l = Math.max(0, i - 3), r = Math.min(N - 1, i + 3);
     const af = z.copy(p[r]).sub(p[i]).divideScalar(Math.max(1, r - i)).sub(p[i].clone().sub(p[l]).divideScalar(Math.max(1, i - l))).divideScalar(dt * dt * 3).dot(ax[i]);
     for (let j = 0; j < sub; j++) {
-      const f = -26 - ay; if (y > 0 || f > 0) { v += f * s; y += v * s; } if (y <= 0) { y = 0; v = v < -.5 ? -v * .42 : 0; } if (y > .3) { y = .3; v = Math.min(v, 0); }
-      w += (-420 * a - 17 * w - 2.2 * Math.max(-40, Math.min(40, af))) * s; a = Math.max(-.42, Math.min(.42, a + w * s));
+      const f = -24 - ay - 14 * y / TETO; if (y > 0 || f > 0) { v += f * s; y += v * s; } if (y <= 0) { y = 0; v = v < -.45 ? -v * .4 : 0; } if (y > TETO) { y = TETO; v = Math.min(v, 0); }
+      w += (-420 * a - 19 * w - 1.6 * Math.max(-40, Math.min(40, af))) * s; a = Math.max(-.3, Math.min(.3, a + w * s));
     }
-    h[i] = y / escala; g[i] = a * (.45 + .55 * Math.min(1, y / .06));
+    h[i] = y / escala; g[i] = a * (.4 + .6 * Math.min(1, y / .06));
   }
-  return t => {
-    const f = Math.min(N - 1.001, Math.max(0, t / dt)), i = f | 0, u = f - i, fim = 1 - rampa(t, dur * .93, dur);
-    b.coroa.position.copy(b.coroaBase).addScaledVector(EIXO, (h[i] + (h[i + 1] - h[i]) * u) * fim); b.coroa.rotation.set((g[i] + (g[i + 1] - g[i]) * u) * fim, 0, 0);
+  return (t, base) => {
+    const f = Math.min(N - 1.001, Math.max(0, t / dt)), i = f | 0, u = f - i, fim = 1 - rampa(t, dur * .95, dur);
+    coroa.position.copy(base).addScaledVector(EIXO, (h[i] + (h[i + 1] - h[i]) * u) * fim); coroa.rotation.set((g[i] + (g[i + 1] - g[i]) * u) * fim, 0, 0);
   };
 }
 const EIXO = new THREE.Vector3(0, .936, -.351);
@@ -84,7 +81,7 @@ const EIXO = new THREE.Vector3(0, .936, -.351);
 export class Boneco {
   constructor(cena, molde) {
     this.molde = molde; this.osso = {}; this.base = new THREE.Vector3(); this.abs = {};
-    cena.traverse(o => { if (o.name in molde.pai) this.osso[o.name] = o; if (o.name === 'coroa') this.coroa = o; if (o.name === 'tronco') this.tronco = o; });
+    cena.traverse(o => { if (o.isBone && o.name in molde.pai) this.osso[o.name] = o; if (o.name === 'coroa') this.coroa = o; if (o.name === 'tronco') this.tronco = o; });
     this.raiz = this.osso[molde.ossos[0]]; this.base.copy(this.raiz.position);
     for (const n in molde.pai) this.abs[n] = Q();
     if (this.coroa) this.coroaBase = this.coroa.position.clone();
@@ -94,7 +91,6 @@ export class Boneco {
       const d = (k < molde.rabo.length - 1 ? this.osso[molde.rabo[k + 1]].position.clone() : new THREE.Vector3(...molde.ponta)).normalize();
       return [Math.atan2(d.x, d.z) / RAD, Math.asin(d.y) / RAD];
     });
-    if (!molde.repouso) { molde.repouso = this.rep; }
     this.inv = this.rep.map(([g, h]) => quat(-h, g, 0, Q()).invert());
   }
   aplica(v) {

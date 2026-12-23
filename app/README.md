@@ -15,7 +15,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 
 ## Onde fica cada coisa
 - `src/engine.js`: regras e computador. `src/board3d.js`: cena, câmera e animações. `src/app.js`: partida e multiplayer. `src/ui.js`: painéis, relógio e estúdio.
-- `src/onca.js`: poses, cenas de movimento e parada da onça. `src/boneco.js`: base das peças com ossos (mistura de poses, coroa solta), para as próximas peças.
+- `src/onca.js`: poses e parada da onça sentada. `src/onca-cena.js`: cenas de movimento (sai, galopa, freia, dá a patada, sobe no tronco novo). `src/quadrupede.js`: corrida de quatro patas, com cada pata fixa no chão enquanto apoia. `src/boneco.js`: base das peças com ossos (mistura de poses, coroa solta), para as próximas peças.
 - `src/skin.js`: carrega a skin. `src/models.js`: peças de reserva, usadas enquanto uma peça não tem modelo final.
 - `public/skins/brazilian-core/skin.json`: quais peças a skin tem e a altura de cada uma (1 = uma casa).
 
@@ -27,5 +27,6 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 
 ## Peça com ossos (animada por partes)
 1. `python tools/articular/rainha.py alta.glb basecolor.jpg saida`: corta a escultura em tronco, corpo, rabo e coroa, põe os ossos e assa as texturas (precisa também de manifold3d). Cada peça ganha o seu roteiro de cortes; `comum.py` tem as ferramentas.
-2. No `skin.json`, a peça leva `"boneco"`. As cenas ficam em `src/onca.js` e são testadas em `tests/onca.test.js`.
-3. Para ver as poses: `npm run dev` e abrir `/tools/articular/poses.html`.
+2. Se a peça corre, `python tools/articular/corrida.py alta.glb basecolor.jpg saida` faz o corpo de corrida em pé, com a cabeça e as cores da escultura (precisa de scikit-image). Parada, a peça é sempre a escultura original.
+3. No `skin.json`, a peça leva `"boneco"` e `"corrida"`. As cenas ficam em `src/onca-cena.js` e são testadas em `tests/onca.test.js`.
+4. Para ver as poses: `npm run dev` e abrir `/tools/articular/poses.html` e `/tools/articular/ver.html`.

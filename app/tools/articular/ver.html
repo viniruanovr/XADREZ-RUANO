@@ -1,0 +1,9 @@
+<!-- npm run dev e abrir /tools/articular/ver.html : corpo de corrida parado, de vários lados -->
+<body style="margin:0"><script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+const S=600,A=[[1.5708,.1],[.7,.35],[0,.1],[2.5,.4],[Math.PI,.2],[1.2,-.35]],r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(3*S,2*S);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color('#e9e2d2');s.add(new THREE.HemisphereLight('#fff','#987',2.6));const d=new THREE.DirectionalLight('#fff',2.4);d.position.set(3,5,4);s.add(d);
+const L=f=>new THREE.TextureLoader().loadAsync('/skins/brazilian-core/'+f),map=await L('corrida.webp'),nm=await L('corrida-n.webp');map.flipY=nm.flipY=false;map.colorSpace='srgb';
+const g=(await new GLTFLoader().loadAsync('/skins/brazilian-core/corrida.glb')).scene;g.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});o.frustumCulled=false}});s.add(g);
+const cam=new THREE.PerspectiveCamera(22,1,.01,100);A.forEach(([a,e],i)=>{const R=3.1;cam.position.set(Math.sin(a)*R*Math.cos(e),.36+Math.sin(e)*R,-.1+Math.cos(a)*R*Math.cos(e));cam.lookAt(0,.36,-.1);r.setViewport(i%3*S,(1-(i/3|0))*S,S,S);r.setScissor(i%3*S,(1-(i/3|0))*S,S,S);r.render(s,cam)});window.ok=1;window.info='';
+</script></body>

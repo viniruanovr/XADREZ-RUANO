@@ -5,7 +5,7 @@
     "r": { "arquivo": "torre", "altura": 1.12 },
     "n": { "arquivo": "cavalo", "altura": 1.14 },
     "b": { "arquivo": "bispo", "altura": 1.27 },
-    "q": { "arquivo": "rainha", "altura": 1.4, "boneco": "onca" },
+    "q": { "arquivo": "rainha", "altura": 1.4, "boneco": "onca", "corrida": "corrida" },
     "k": { "arquivo": "rei", "altura": 1.55 }
   }
 }
