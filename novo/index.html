@@ -8,11 +8,11 @@
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="description" content="Xadrez online em 3D com peças de barro popular brasileiro: arara-azul, onça-pintada, espada-de-são-jorge, motoboy, filtro de barro e caramelo.">
-  <script type="module" crossorigin src="./assets/index-DJWBQu98.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DaMblnaY.css">
+  <script type="module" crossorigin src="./assets/index-BQWGc2av.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-XIRoBB3s.css">
 <link rel="manifest" href="./manifest.webmanifest"></head>
 <body>
-<div id="loading">Montando o tabuleiro<i><b id="loadBar"></b></i></div>
+<div id="loading">Montando o tabuleiro<i><b id="loadBar"></b></i><button id="ja2d" hidden>Jogar já no 2D</button></div>
 <dialog id="settings"><form method="dialog"><button style="float:right">Fechar</button><h2>Ajustes</h2></form>
 <label>Ritmo<select id="mode"><option value="casual">Casual</option><option value="cinematic">Cinematográfico</option><option value="competitive">Competitivo</option></select></label>
 <label><input type="checkbox" id="reduce"> Reduzir movimentos</label>
@@ -20,6 +20,7 @@
 <label><input type="checkbox" id="fx"> Efeitos e impactos</label>
 <label><input type="checkbox" id="audio"> Sons dos personagens</label>
 <label><input type="checkbox" id="haptic"> Vibração, se disponível</label>
+<label><input type="checkbox" id="livre"> Câmera livre no 3D (arrastar fora das peças gira, pinça aproxima)</label>
 <button id="replay">Rever lance</button> <button id="labOpen">Estúdio 3D</button></dialog>
 <div id="studio" hidden><strong>Estúdio de animação</strong> <button id="exit">Voltar</button>
 <div class="grid">
@@ -39,11 +40,12 @@
   <div class="flag"><i style="background:#F2C230"></i><i style="background:#12994A"></i><i style="background:#C2643A"></i></div>
   <h1>Xadrezim</h1>
   <div class="sub">Brazilian Core</div>
+ <div class="visoes" role="group" aria-label="Visão do tabuleiro"><button id="visao3" aria-pressed="true">3D</button><button id="visao2" aria-pressed="false">2D</button></div>
  <button id="config" aria-label="Configurações">⚙</button></header>
 
  <div class="player" id="upper"></div><div class="boardWrap" id="boardWrap">
   <div id="stage" class="stage"></div>
-  <div class="hint">Clique para jogar · arraste para girar · roda do mouse para zoom</div>
+  <div class="giros"><button id="giraE" aria-label="Girar para a esquerda" title="Girar para a esquerda">⟲</button><button id="centra" aria-label="Voltar para o meu lado" title="Voltar para o meu lado">◎</button><button id="giraD" aria-label="Girar para a direita" title="Girar para a direita">⟳</button></div>
  </div>
 
  <div class="player" id="lower"></div><aside class="side">
@@ -57,7 +59,7 @@
     <button class="btn terra" id="newBtn">Nova partida</button>
     <button class="btn" id="tip">Dica</button><button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)">Desfazer</button>
     <button class="btn" id="again" title="Rever o último lance">Rever lance</button>
-    <button class="btn" id="flipBtn" title="Girar tabuleiro (F)">Girar</button><button class="btn" id="camera">Câmera</button>
+    <button class="btn" id="flipBtn" title="Virar o tabuleiro (F)">Virar</button>
     <button class="btn" id="sndBtn" title="Som">🔊</button>
     <button class="btn amar" id="menuBtn">Menu</button>
    </div>
@@ -95,7 +97,7 @@
    <button class="btn amar" id="goMulti" style="font-size:18px;padding:14px 22px">Multiplayer</button>
   </div>
   <div class="sub" style="margin-top:12px">Solo: você contra o computador. Multiplayer: jogue com um amigo pelo link.</div>
-  <div style="margin-top:14px"><button class="btn" id="instala" hidden>Instalar neste aparelho</button><div id="instalaDica" class="sub" style="margin-top:6px"></div></div>
+  <div style="margin-top:14px"><a class="btn terra" id="baixaApp" href="./android/xadrezim.apk" hidden>Baixar o app para Android</a> <button class="btn" id="instala" hidden>Instalar neste aparelho</button><div id="instalaDica" class="sub" style="margin-top:6px"></div></div>
   <button id="versao" title="Tocar para procurar atualização"></button>
  </div>
 

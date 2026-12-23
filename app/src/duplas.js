@@ -1,5 +1,5 @@
 // Encontros próprios de cada dupla: o que a peça capturada faz e os adereços da cena.
-// Ninguém se machuca: a peça sai correndo, voando, embalada ou distraída com alguma coisa.
+// Ninguém se machuca: a peça sai correndo, voando, embrulhada para viagem ou distraída com alguma coisa.
 // Cada cena recebe c (veja prepara) e devolve w => {} ; w = segundos contados do golpe (negativo = antes dele).
 import * as THREE from 'three';
 import { mesh, ball, G1 } from './models.js';
@@ -23,13 +23,22 @@ const tigela = () => grupo(cano(.17, .12, .09, '#c83d24', 0, .045), cano(.145, .
 const meia = () => grupo(bloco('#fff1d8', 0, 0, 0, .10, .075, 1), bloco('#c83d24', 0, .002, .22, .105, .08, .10), bloco('#16845b', 0, .002, -.05, .105, .08, .10), bloco('#c83d24', 0, .002, -.32, .105, .08, .10));
 const osso = () => grupo(bloco('#fff0d2', 0, 0, 0, .19, .055, .055), ...[-.1, .1].flatMap(x => [-.032, .032].map(y => ball(.045, '#fff0d2', x, y, 0))));
 const pena = () => { const m = ball(.17, '#1f52c0', 0, 0, 0), h = bloco('#ffd24a', 0, 0, 0, .012, .012, .40); m.scale.set(.045, .016, .17); return grupo(m, h); };
-// caixa de papelão com quatro abas; abre(0 a 1)
-function papelao(l = .56, h = .46) {
-  const c = '#c08a4e', d = '#a87340', g = new THREE.Group(), t = .022; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t));
+// bag térmica do motoboy: quatro abas em cima, faixa refletiva e o garfo e a faca na frente; abre(0 a 1)
+function bag(l = .56, h = .50) {
+  const c = '#c9281c', d = '#8f1d14', prata = '#e9edf0', g = new THREE.Group(), t = .026; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t), bloco(prata, x * (l / 2 + .015), h * .84, z * (l / 2 + .015), x ? .006 : l + t, .035, x ? l + t : .006));
   const abas = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => { const q = new THREE.Group(); q.position.set(x * l / 2, h, z * l / 2); q.add(bloco(c, -x * l / 4, 0, -z * l / 4, x ? l / 2 : l - .03, t, x ? l - .03 : l / 2)); g.add(q); return { q, x, z }; });
-  g.add(bloco('#fff1d8', 0, h * .55, l / 2 + .013, l * .42, h * .3, .006)); const fita = bloco('#e9c27c', 0, h + .014, 0, .09, .008, l + .03); g.add(fita);
-  g.userData.abre = e => { for (const { q, x, z } of abas) q.rotation.set(-z * -2.2 * e, 0, -x * 2.2 * e); fita.visible = e < .02; }; g.userData.abre(0); return g;
+  const f = l / 2 + .016, k = '#fff1d8'; g.add(bloco(k, .07, h * .40, f, .028, .24, .008), bloco(k, .08, h * .52, f, .045, .12, .008), bloco(k, -.07, h * .34, f, .024, .18, .008), bloco(k, -.07, h * .50, f, .10, .024, .008)); for (const x of [-.11, -.07, -.03]) g.add(bloco(k, x, h * .60, f, .018, .09, .008));
+  const ziper = bloco('#ffd24a', 0, h + .016, 0, .03, .008, l + .02); g.add(ziper);
+  g.userData.abre = e => { for (const { q, x, z } of abas) q.rotation.set(-z * -2.2 * e, 0, -x * 2.2 * e); ziper.visible = e < .02; }; g.userData.abre(0); return g;
 }
+// saco de papel de lanche: boca dobrada, grampo e a mancha de gordura que todo saco bom tem
+function saco() {
+  const g = grupo(), c = '#d9a566', d = '#bd8648'; g.add(bloco(c, 0, .25, 0, .40, .50, .28)); for (const s of [-1, 1]) { const v = bloco(d, s * .202, .25, 0, .008, .50, .05); g.add(v); }
+  g.add(bloco('#e6b87c', 0, .53, .01, .41, .09, .30), bloco('#d8dcdf', 0, .53, .165, .08, .014, .008), bloco('#fff1d8', 0, .28, .143, .20, .17, .006), bloco('#c83d24', 0, .31, .148, .14, .022, .006), bloco('#8a7a66', 0, .26, .148, .14, .014, .006), bloco('#8a7a66', -.02, .23, .148, .10, .014, .006));
+  const m = ball(1, '#b27a3c', .12, .10, .139); m.scale.set(.05, .04, .008); g.add(m); return g;
+}
+// copão de suco para viagem, com tampa e canudo
+function copo() { const k = cano(.018, .018, .30, '#c83d24', .05, .70); k.rotation.z = -.22; return grupo(cano(.21, .155, .50, '#fff5dc', 0, .25), cano(.197, .176, .17, '#f2a127', 0, .27), cano(.225, .225, .035, '#e9edf0', 0, .515), cano(.185, .205, .05, '#f7f9fa', 0, .55), k); }
 const panos = [];
 function paraquedas() {
   const g = new THREE.Group(), n = 8; for (let i = 0; i < n; i++) { const m = mesh(G1('gomo', () => new THREE.SphereGeometry(.62, 5, 9, 0, PI * 2 / n, 0, PI * .42)), i % 2 ? '#ffc928' : '#c83d24'); m.material = panos[i % 2] ||= Object.assign(m.material.clone(), { side: THREE.DoubleSide }); m.rotation.y = i * 2 * PI / n; g.add(m); }
@@ -83,9 +92,9 @@ function susto(c, alto = .78, ondas = 0) {
     ruge(w);
   };
 }
-// caixa aberta: gato nenhum resiste. Pula dentro, as abas fecham e a caixa vai embora aos pulinhos
-function caixa(c) {
-  const m = c.poe(papelao()), D = .60;
+// bag aberta e cheirosa: gato nenhum resiste. Pula dentro, as abas fecham e a bag vai embora aos pulinhos
+function pulaNaBag(c) {
+  const m = c.poe(bag()), D = .60;
   return w => {
     const nasce = rampa(w, -.62, -.44), u = sat((w + .10) / .34), dentro = w > .24, fecha = rampa(w, .22, .34), h = max(0, w - .40), pulo = h > 0 ? abs(sin(h * 15)) * .16 : 0, e = 1 - rampa(w, .62, .80);
     if (w < -.10) c.antes(w); else { c.inteira(); c.a.b.aplica(c.a.f.parada({}, 1500, .016, 1, null, 'escolhida')); const k = 1 - .42 * rampa(w, 0, .22); c.corpo(D * u, .50 * 4 * u * (1 - u) + (1 - u) * 0 - .06 * u, 0, volta(c.rumo - c.yaw) * rampa(w, -.10, .06) * (1 - rampa(w, .1, .3)), 0, 0, k); c.a.corpo.visible = !dentro || fecha < .8; c.base(w); }
@@ -160,15 +169,15 @@ const esgrima = c => vaso(c, (w, p) => { const luta = bump(w, -.45, -.38, -.04, 
 // osso enterrado: o caramelo cava, o osso pula e o vaso sai rolando
 function ossoAchado(c) { const f = vai(c, vasoRola(c.a, c.yaw, c.S, c.lado, c.golpe)), m = c.poe(osso()); return w => { f(w); const u = sat((w + .30) / .62); c.ponto(-.18 * u, .10 + 1.1 * 4 * u * (1 - u) * .8, -.30 - .10 * u, m.position); m.rotation.set(w * 11, c.rumoG, w * 13); some(m, rampa(w, -.32, -.24) * (1 - rampa(w, .34, .46)) * 1.3); }; }
 
-// ---------- embala para viagem (vaso e filtro) ----------
-function embala(c) {
-  const m = c.poe(papelao(.50, .50)), folha = c.poe(c.a.f.arvore ? grupo() : c.planta ? folhaGrande('#3f8b46') : cano(.03, .03, .14, '#c83d24')), q = new THREE.Vector3(), d = new THREE.Vector3();
+// ---------- para viagem: o vaso vira saco de lanche com cheiro-verde e o filtro vira copão de suco ----------
+function paraViagem(c) {
+  const m = c.poe(c.planta ? saco() : copo()), folha = c.poe(c.planta ? folhaGrande('#3f8b46') : grupo()), q = new THREE.Vector3(), d = new THREE.Vector3();
   return w => {
     const e = rampa(w, -.22, -.04); if (w < -.10) c.antes(w); else { const k = 1 - .55 * rampa(w, -.10, .06); c.corpo(0, 0, 0, 0, 0, 0, k); c.base(w); } c.a.corpo.visible = w < .06;
-    // a caixa cai por cima, assenta e pula para dentro da mochila
+    // a embalagem cai por cima, assenta e pula para dentro da bag
     const u = rampa(w, .16, .52), alto = w < -.02 ? 1.0 * (1 - rampa(w, -.22, -.02) ** 2) : 0; c.ponto(0, alto, 0, q); d.copy(c.quem()).setY(c.p.y + .95); m.position.lerpVectors(q, d, u); m.position.y += 1.0 * 4 * u * (1 - u) * .7; const am = bump(w, -.02, .03, .05, .15);
-    m.userData.abre(0); m.rotation.set(0, c.rumoG + PI + 3 * u, .12 * sin(w * 30) * (1 - u) * rampa(w, .03, .08)); some(m, e * (1 - .72 * u) * (1 - rampa(w, .48, .56))); m.scale.y *= 1 - .22 * am; m.scale.x *= 1 + .12 * am; m.scale.z *= 1 + .12 * am;
-    const s = m.scale.y; folha.visible = m.visible && w > 0; if (c.planta) folha.scale.set(.09 * s, .24 * s, .03 * s); else folha.scale.setScalar(max(.001, s)); folha.position.copy(m.position).add(q.set(c.planta ? .06 : 0, c.planta ? .60 : .22, c.planta ? 0 : .30).multiplyScalar(s).applyAxisAngle(Y, m.rotation.y)); folha.rotation.set(c.planta ? .1 * sin(w * 20) : PI / 2, m.rotation.y, c.planta ? -.35 : 0, 'YXZ');
+    m.rotation.set(0, c.rumoG + PI + 3 * u, .12 * sin(w * 30) * (1 - u) * rampa(w, .03, .08)); some(m, e * (1 - .72 * u) * (1 - rampa(w, .48, .56))); m.scale.y *= 1 - .22 * am; m.scale.x *= 1 + .12 * am; m.scale.z *= 1 + .12 * am;
+    const s = m.scale.y; folha.visible = m.visible && w > 0; folha.scale.set(.09 * s, .24 * s, .03 * s); folha.position.copy(m.position).add(q.set(.06, .66, 0).multiplyScalar(s).applyAxisAngle(Y, m.rotation.y)); folha.rotation.set(.1 * sin(w * 20), m.rotation.y, -.35, 'YXZ');
   };
 }
 
@@ -217,9 +226,9 @@ export const DUPLAS = {
   pr: { cena: c => esvazia(c, tigela()), partes: [], sons: [[-.42, 'bolha'], [-.18, 'bolha'], [.06, 'bolha'], [.16, 'tampa'], [.30, 'passo'], [.46, 'passo']] },
   pq: { cena: c => susto(c, .78), partes: ['corre'], sons: [[-.05, 'fino'], [.02, 'mia'], [.34, 'pousa']] },
   nn: { cena: derrapa, partes: ['fumaca'], sons: [[-.40, 'acelera'], [0, 'freia'], [.26, 'freia']] },
-  nb: { cena: c => embala(Object.assign(c, { planta: true })), partes: [], sons: [[-.05, 'papelao'], [.06, 'fita'], [.18, 'pulo'], [.50, 'aceita']] },
-  nr: { cena: embala, partes: [], sons: [[-.05, 'papelao'], [.06, 'fita'], [.18, 'pulo'], [.50, 'aceita']] },
-  nq: { cena: caixa, partes: [], sons: [[-.58, 'papelao'], [-.08, 'pulo'], [.24, 'papelao'], [.44, 'mia'], [.52, 'passo'], [.70, 'passo']] },
+  nb: { cena: c => paraViagem(Object.assign(c, { planta: true })), partes: [], sons: [[-.05, 'papelao'], [.08, 'amassa'], [.18, 'pulo'], [.48, 'papelao']] },
+  nr: { cena: paraViagem, partes: [], sons: [[-.04, 'estala'], [.04, 'bolha'], [.18, 'pulo'], [.48, 'papelao']] },
+  nq: { cena: pulaNaBag, partes: [], sons: [[-.58, 'papelao'], [-.08, 'pulo'], [.22, 'fita'], [.44, 'mia'], [.52, 'passo'], [.70, 'passo']] },
   bp: { petisco: graveto, sons: [[-.42, 'corte'], [.06, 'late']] },
   bn: { cena: cancelaFecha, partes: ['escape'], sons: [[-.30, 'folha'], [-.09, 'passo'], [-.02, 'freia'], [.14, 'acelera']] },
   bb: { cena: esgrima, partes: ['fagulhas'], sons: [[-.38, 'corte'], [-.24, 'corte'], [-.10, 'corte'], [.02, 'folha'], [.22, 'passo'], [.45, 'passo']] },

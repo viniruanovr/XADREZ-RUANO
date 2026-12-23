@@ -27,6 +27,7 @@ import { espera, foge, vasoRola, filtroGira, restos } from './saidas.js';
 import { DUPLAS, prepara, partesDaDupla, graveto, poeMoto } from './duplas.js';
 import { reage, sustoDoRei, encara, onda, medalha, promove, DURA } from './reacoes.js';
 import { particulas, acaso } from './particulas.js';
+import { ligaDedo } from './mesa.js';
 
 // peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
 const FICHAS = {
@@ -190,7 +191,7 @@ T3.init = function (el) {
   hlLayer = new THREE.Group(); scene.add(hlLayer);
 
   new ResizeObserver(resize).observe(el); resize();
-  bindPointer();
+  ligaPonteiro();
   requestAnimationFrame(loop);
 };
 
@@ -206,17 +207,18 @@ const sqPos = i => new THREE.Vector3((i & 7) - 3.5, .02, (i >> 3) - 3.5);
 
 function loop(t) {
   requestAnimationFrame(loop);
-  if(document.hidden || t-lastFrame<interval) return; lastFrame=t;
+  if(document.hidden || T3.parada || t-lastFrame<interval) return; lastFrame=t;
   // câmera
-  cam.theta += (cam.tTheta - cam.theta) * .12;
-  const r = cam.radius - zoom;
+  cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
+  const r = (cam.radius - zoom) * (1 + .27 * Math.abs(Math.sin(2 * cam.theta))); // de quina o tabuleiro é mais largo: afasta para caber
+  balanca();
   camera.position.set(Math.sin(cam.theta) * Math.sin(cam.phi) * r, Math.cos(cam.phi) * r, Math.cos(cam.theta) * Math.sin(cam.phi) * r);
   mira.set(Math.sin(cam.theta) * .4, -.18, Math.cos(cam.theta) * .4);
   if (lado && lado.peso > 0) { camera.position.lerp(lado.pos, lado.peso); mira.lerp(lado.olha, lado.peso); }
   if(import.meta.env?.DEV&&T3.vigia){const [d,c]=T3.vigia;mira.copy(sqPos(c)).setY(.7);camera.position.copy(mira).add(new THREE.Vector3(...d))}
   camera.lookAt(mira);
-  // na câmera de lado, a planta que ficaria na frente da cena some
-  for (const s of vasos) s.visible = !lado || lado.peso < .15 || s.userData.em.distanceTo(camera.position) > camera.position.distanceTo(mira);
+  // a planta que ficaria entre a câmera e o jogo some (câmera de lado e tabuleiro girado)
+  for (const s of vasos) s.visible = s.userData.em.distanceTo(camera.position) > camera.position.distanceTo(mira);
   // animações
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i], k = T3.congela ?? Math.min(1, (t - (tw.t0 ??= t)) / tw.dur);
@@ -585,8 +587,8 @@ return eu[1]==='q'?n%2:(n+inicio)%3
 T3.animando=()=>tweens.length>0;
 // termina na hora a cena que estiver passando
 T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
-T3.render=function(anim,preview){
-tweens.length=0;fx.clear();zoom=0;lado=null;resta=0;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
+T3.render=function(anim,preview,solto){
+mao=null;tweens.length=0;fx.clear();zoom=0;lado=null;resta=0;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
 const v=!m?0:preview?Clay.variant:variacao(G.moves,G.moves.length-1);
 // encontro próprio desta dupla; na variação do meio fica a saída comum da peça
@@ -602,6 +604,9 @@ st.bd.forEach((p,i)=>{
   o.position.copy(sqPos(i));pieceLayer.add(o);pieceObjs.set(i,o);
   const step=anim?.find(pair=>pair[1]===i);
   if(step){
+    // peça solta pela mão do jogador: no lance simples ela já chegou, falta assentar; com captura, a cena parte de onde a mão largou
+    const naMao=solto&&i===m.to,leva=naMao&&rica&&solto.clone().sub(sqPos(step[0]));
+    if(naMao&&!m.promo&&(!m.cap||!rica)){ms=POUSO;T3.duration=m.castle&&dois++?Math.max(T3.duration,ms):ms;hit=.3;const c=assenta(o,solto,i,limpa);c.fn(0);tweens.push({dur:ms,...c});return}
     if(m.promo&&rica&&proto[m.piece]?.userData.boneco){
       // quem anda é o caramelo; a peça nova só aparece na última casa
       const cao=makePiece(m.piece);pieceLayer.add(cao);o.visible=false;o.userData.anim=true;cao.userData.sq=i;
@@ -611,7 +616,7 @@ st.bd.forEach((p,i)=>{
     // peças com ossos têm cena própria; no competitivo e com movimento reduzido só deslizam
     if(atores.get(o)&&!m.promo&&!Clay.reduce&&Clay.mode!=='competitive'){
       const moto=atores.get(o).f.anda,c=(moto?cenaMoto:cenaBoneco)(o,step[0],i,m,encontro?.ataque??v,limpa,moto&&st.bd);ms=c.ms/(preview?Clay.speed:1);T3.duration=m.castle&&dois++?Math.max(T3.duration,ms):ms;if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo;seg=c.dur}
-      c.poe(0);tweens.push({dur:ms,fn:c.poe,done:c.fim});
+      const casa=sqPos(i),poe=leva?t=>{c.poe(t);o.position.copy(casa).addScaledVector(leva,1-ease(sat(t*ms/210)))}:c.poe;poe(0);tweens.push({dur:ms,fn:poe,done(){o.position.copy(casa);c.fim()}});
     }else moveActor(o,step[0],i,m,v,ms,limpa);
   }
 });
@@ -682,21 +687,21 @@ T3.renderHL = function () {
   }
 };
 
-T3.setSide = function (black) {
+T3.setSide = function (black, ja) {
   const target = black ? Math.PI : 0;
   // menor caminho
   let d = target - (cam.tTheta % (Math.PI * 2));
   if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
-  cam.tTheta += d;
+  cam.tTheta += d; if (ja) cam.theta = cam.tTheta;
 };
-T3.spin = () => { cam.tTheta += Math.PI; };
+T3.gira = n => { cam.tTheta += n * Math.PI / 4; };
 T3.cam = cam;
 T3.PHI = PHI;
 if (import.meta.env?.DEV) T3.atorEm = i => { const o = pieceObjs.get(i), a = o && atores.get(o), p = sqPos(i); return !!a && o.position.distanceTo(p) < 1e-3 && a.corpo.position.length() < 1e-3 && a.ped.visible && a.ped.position.length() < 1e-3 && o.children[0].children.length === 2 && (!a.b.coroa || a.b.coroa.position.distanceTo(a.b.coroaBase) < 1e-3); };
 if (import.meta.env?.DEV) T3.yawOf = i => +pieceObjs.get(i).children[0].rotation.y.toFixed(3);
 T3.screenOf = (i, h = 0) => { camera.updateMatrixWorld(); const p = sqPos(i); p.y += h; p.project(camera); const rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
 
-// ---------- ponteiro: clique escolhe, arrastar gira, roda aproxima ----------
+// ---------- ponteiro: toque escolhe, arrastar leva a peça ----------
 function pick(e) {
   const rc = renderer.domElement.getBoundingClientRect();
   const v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
@@ -722,31 +727,52 @@ function pick(e) {
   return -1;
 }
 T3.pick = pick;
-function bindPointer() {
-  const el = renderer.domElement; el.style.touchAction = 'none';
-  const pts = new Map(); let down = null, pinch0 = 0;
-  el.addEventListener('pointerdown', e => {
-    pts.set(e.pointerId, e); try { el.setPointerCapture(e.pointerId); } catch (_) { }
-    if (pts.size === 1) down = { x: e.clientX, y: e.clientY, th: cam.tTheta, ph: cam.phi, moved: false };
-    else { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / cam.radius; down && (down.moved = true); }
-  });
-  el.addEventListener('pointermove', e => {
-    if (Clay.mode==="competitive" || !pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); cam.radius = Math.min(22, Math.max(cam.minR * .7, d / pinch0)); return; }
-    if (!down) return;
-    const dx = e.clientX - down.x, dy = e.clientY - down.y;
-    if (!down.moved && Math.hypot(dx, dy) < 6) return;
-    down.moved = true;
-    cam.tTheta = down.th - dx * .008; cam.theta = cam.tTheta;
-    cam.phi = Math.min(1.25, Math.max(.2, down.ph - dy * .006));
-  });
-  const up = e => {
-    pts.delete(e.pointerId);
-    if (down && !down.moved && pts.size === 0) { if (tweens.length) { T3.pula(); T3.onSkip?.(); }
-      const sq = pick(e); if (sq >= 0) T3.onSquare(sq); }
-    if (pts.size === 0) down = null;
-  };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); down = null; });
-  el.addEventListener('wheel', e => { e.preventDefault(); if(Clay.mode==='competitive')return; cam.radius = Math.min(22, Math.max(cam.minR * .7, cam.radius * (1 + Math.sign(e.deltaY) * .08))); }, { passive: false });
+// peça na mão: anda no plano da altura em que foi pega, para ficar debaixo do dedo sem dar salto
+let mao = null; const noAr = new THREE.Vector3(), raio = new THREE.Raycaster(), plano0 = new THREE.Plane(new THREE.Vector3(0, 1, 0));
+function emPlano(e, y) {
+  const rc = renderer.domElement.getBoundingClientRect(); camera.updateMatrixWorld();
+  raio.setFromCamera(new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, 1 - (e.clientY - rc.top) / rc.height * 2), camera); plano0.constant = -y;
+  return raio.ray.intersectPlane(plano0, noAr);
+}
+const casaDe = p => { const c = Math.floor(p.x + 4), r = Math.floor(p.z + 4); return c >= 0 && c < 8 && r >= 0 && r < 8 ? r * 8 + c : -1; };
+const vista = {
+  animando: () => tweens.length > 0, pula: () => T3.pula(), casa: pick,
+  levanta(i, e) {
+    const o = pieceObjs.get(i), chao = emPlano(e, 0)?.clone(), corpo = raio.intersectObject(o, true)[0]?.point, y = corpo ? corpo.y : 0, p = corpo || chao || o.position;
+    const alvo = new THREE.Mesh(G1('aro', () => new THREE.RingGeometry(.40, .49, 4, 1, Math.PI / 4).scale(1.41, 1.41, 1)), HM('#FFF6E3', .95)); alvo.rotation.x = -Math.PI / 2; hlLayer.add(alvo);
+    mao = { o, y, dx: o.position.x - p.x, dz: o.position.z - p.z, em: o.position.clone(), alvo, i, vai: new Set(legalMoves(cur()).filter(m => m.from === i).map(m => m.to)) };
+  },
+  leva(e) {
+    if (!mao) return -1; const chao = emPlano(e, 0), dedo = chao ? casaDe(chao) : -1, q = emPlano(e, mao.y); if (!q) return -1;
+    mao.em.set(Math.max(-5, Math.min(5, q.x + mao.dx)), .42, Math.max(-5, Math.min(5, q.z + mao.dz)));
+    // vale a casa embaixo da peça; se ela não serve e a que está sob o dedo serve, vale a do dedo
+    let i = casaDe(mao.em); if (!mao.vai.has(i) && mao.vai.has(dedo)) i = dedo;
+    mao.alvo.visible = i >= 0; if (i >= 0) { const p = sqPos(i); mao.alvo.position.set(p.x, .045, p.z); mao.alvo.material = HM(mao.vai.has(i) ? '#16845B' : '#FFF6E3', .95); } return i;
+  },
+  devolve() {
+    if (!mao) return; const { o, alvo, i } = mao, de = o.position.clone(), ate = sqPos(i); mao = null; alvo.removeFromParent();
+    tweens.push({ dur: 190, fn: t => { const e = ease(t); o.position.lerpVectors(de, ate, e); o.rotation.x *= 1 - e; o.rotation.z *= 1 - e; }, done() { o.position.copy(ate); o.rotation.set(0, 0, 0); } });
+  },
+  gira(dx, dy, d) { d.th ??= cam.tTheta; d.ph ??= cam.phi; cam.tTheta = cam.theta = d.th - dx * .008; cam.phi = Math.min(1.25, Math.max(.2, d.ph - dy * .006)); },
+  aproxima(r) { cam.radius = Math.min(22, Math.max(cam.minR * .7, cam.radius * r)); }
+};
+// a peça na mão segue o dedo com um tiquinho de atraso e pende para trás
+function balanca() {
+  if (!mao) return; const { o, em } = mao, x = o.position.x, z = o.position.z; o.position.lerp(em, .45); const f = Clay.reduce ? 0 : 1.1;
+  o.rotation.x += (Math.max(-.35, Math.min(.35, (o.position.z - z) * -f)) - o.rotation.x) * .3; o.rotation.z += (Math.max(-.35, Math.min(.35, (o.position.x - x) * f)) - o.rotation.z) * .3;
+}
+T3.solta = () => mao && mao.o.position.clone();
+// lance arrastado sem cena: a peça só assenta na casa, com um quique curto
+const POUSO = 230;
+function assenta(o, de, i, fim) {
+  const b = sqPos(i); o.position.copy(de); o.userData.anim = !!atores.get(o); let bateu = false;
+  return { fn(t) {
+    const c = sat(t / .42), q = sat((t - .42) / .58); o.position.lerpVectors(de, b, ease(c)); o.position.y = b.y + (de.y - b.y) * (1 - c * c) + (Clay.reduce ? 0 : .05 * wave(q)); const am = Clay.reduce ? 0 : .10 * wave(sat(q * 1.7)); o.scale.set(1 + am * .6, 1 - am, 1 + am * .6);
+    if (!bateu && t >= .42) { bateu = true; if (Clay.mode !== 'competitive') som('pousa'); }
+  }, done() { o.position.copy(b); o.scale.setScalar(1); o.rotation.set(0, 0, 0); o.userData.anim = false; fim(); } };
+}
+function ligaPonteiro() {
+  const el = renderer.domElement; ligaDedo(el, vista);
+  el.addEventListener('wheel', e => { e.preventDefault(); if (Clay.livre || Clay.lab) vista.aproxima(1 + Math.sign(e.deltaY) * .08); }, { passive: false });
 }
 T3.resetView = () => { cam.phi = PHI; cam.radius = cam.minR || 14; };

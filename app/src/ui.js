@@ -1,9 +1,9 @@
 // Painéis, relógio, ajustes e estúdio de animação.
 import { initialState, applyMove, pseudoMoves, bestMove, opp, sqName } from './engine.js';
-import { $, G, Clay, S, cur } from './state.js';
-import { T3 } from './board3d.js';
+import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
+import { mesa } from './mesa.js';
 import { wakeAudio } from './sound.js';
-import { TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
+import { trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
 
 export const steps=m=>!m?null:[[m.from,m.to],...(m.castle==='K'?[[m.to+1,m.to-1]]:m.castle==='Q'?[[m.to-2,m.to+1]]:[])];
 export function resetClock(){
@@ -44,8 +44,11 @@ export function hud(){
 const names={n:'Motoboy',p:'Caramelo',b:'Planta',r:'Filtro',q:'Onça',k:'Arara'};
 const examples={n:'b1c3',p:'e2e4',b:'c1g5',r:'a1a6',q:'d1h5',k:'e1e2',K:'e1g1',Q:'e1c1',ep:'e5d6',promo:'e7e8'};
 const square=s=>/^[a-h][1-8]$/.test(s)?(8-Number(s[1]))*8+'abcdefgh'.indexOf(s[0]):-1;
-export function openLab(){
+let voltaPara='3d';
+export async function openLab(){
  if(G.mode==='online'||G.thinking||Clay.lab)return;
+ // o estúdio é da cena 3D; quem estava no 2D volta para ele ao sair
+ voltaPara=Clay.visao;if(voltaPara==='2d'&&!await trocaVisao('3d'))return;
  S.prior=$('startModal').classList.contains('on');
  $('startModal').classList.remove('on');$('settings').close();
  Clay.lab=true;hud();document.body.classList.add('lab');$('studio').hidden=false;preview()
@@ -62,9 +65,9 @@ function preview(){
  if(!m||type==='ep'&&!m.ep||type==='promo'&&!m.promo||['K','Q'].includes(type)&&m.castle!==type){$('note').textContent='Movimento incompatível. Ajuste as casas ou o alvo.';return}
  const n=applyMove(s,m);n.move=m;
  Clay.variant=+$('variant').value;Clay.speed=+$('speed').value;
- T3.render(steps(m),n);
- $('note').textContent=names[p]+' · '+sqName(from)+' → '+sqName(to)+' · '+T3.duration.toFixed(0)+' ms';
- if($('repeat').checked)S.timer=setTimeout(preview,T3.duration+420)
+ mesa.render(steps(m),n);
+ $('note').textContent=names[p]+' · '+sqName(from)+' → '+sqName(to)+' · '+mesa.duration.toFixed(0)+' ms';
+ if($('repeat').checked)S.timer=setTimeout(preview,mesa.duration+420)
 }
 export function boot(){
  const opts=Object.entries(names).map(([v,n])=>'<option value="'+v+'">'+n+'</option>');
@@ -73,7 +76,7 @@ export function boot(){
  $('back').onclick=()=>$('menuBtn').click();
  $('resume').onclick=()=>{$('startModal').classList.remove('on');S.stamp=performance.now();if(!G.thinking)maybeCpu()};
  $('labOpen').onclick=$('directLab').onclick=openLab;$('labSound').onclick=()=>$('settings').showModal();$('play').onclick=preview;
- $('exit').onclick=()=>{clearTimeout(S.timer);Clay.lab=false;document.body.classList.remove('lab');$('studio').hidden=true;render();if(S.prior)showStart('startHome');S.stamp=performance.now()};
+ $('exit').onclick=()=>{clearTimeout(S.timer);Clay.lab=false;document.body.classList.remove('lab');$('studio').hidden=true;mesa.T3.resetView();render();if(voltaPara==='2d')trocaVisao('2d');if(S.prior)showStart('startHome');S.stamp=performance.now()};
  $('actor').onchange=()=>{$('special').value='';example()};
  $('special').onchange=()=>{
   const t=$('special').value;if(t)$('actor').value=['K','Q'].includes(t)?'k':'p';example()
@@ -88,13 +91,12 @@ export function boot(){
   const m=bestMove(cur(),2);if(!m)return;
   G.sel=m.from;renderHL();$('statusSub').textContent='Sugestão · '+sqName(m.from)+' → '+sqName(m.to)
  };
- $('replay').onclick=$('again').onclick=()=>{$('settings').close();T3.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+T3.duration};
- $('camera').onclick=()=>{T3.resetView();T3.setSide(G.flipped);T3.cam.phi=Clay.top?T3.PHI:.06;Clay.top=!Clay.top};
- for(const id of ['mode','reduce','cine','fx','audio','haptic']){
+ $('replay').onclick=$('again').onclick=()=>{$('settings').close();mesa.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+mesa.duration};
+ for(const id of ['mode','reduce','cine','fx','audio','haptic','livre']){
   const el=$(id);if(id==='mode')el.value=Clay.mode;else el.checked=Clay[id];
-  el.onchange=()=>{Clay[id]=id==='mode'?el.value:el.checked;hud();renderSide();if(Clay.mode==='competitive')T3.resetView()}
+  el.onchange=()=>{Clay[id]=id==='mode'?el.value:el.checked;guardaAjustes(id);hud();renderSide();if(id==='livre'||Clay.mode==='competitive'){mesa.T3?.resetView();mesa.setSide(G.flipped)}}
  }
- $('view').onchange=()=>{Clay.lado=$('view').value==='lado';T3.resetView();if(!Clay.lado)T3.cam.phi=+$('view').value};
+ $('view').onchange=()=>{Clay.lado=$('view').value==='lado';mesa.T3.resetView();if(!Clay.lado)mesa.T3.cam.phi=+$('view').value};
  $('studio').onchange=e=>{if(!['origin','dest','dist'].includes(e.target.id))preview()};
  document.addEventListener('pointerdown',wakeAudio);
  setInterval(tick,100);window.addEventListener('pagehide',save)

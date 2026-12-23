@@ -74,12 +74,16 @@ const CENAS = {
   ruge(t) { nota(t, 'sawtooth', [135, 74], .55, .20, { f: [900, 320], q: 1.5, treme: [31, .45], sobe: .07, segura: .5 }); nota(t, 'ruido', 1, .5, .07, { t: 'bandpass', f: [700, 350], q: 1, treme: [31, .4], sobe: .08 }); },
   // promoção: três notas subindo e uma que fica
   medalha(t) { [523, 659, 784].forEach((f, i) => nota(t + i * .09, 'triangle', [f, f], .11, .16)); nota(t + .27, 'triangle', [1046, 1046], .42, .18); nota(t + .27, 'sine', [1318, 1318], .42, .08); },
+  // jogo de botão da visão 2D
+  clac(t) { nota(t, 'triangle', [880, 420], .05, .13); nota(t, 'ruido', 1, .02, .07, { t: 'bandpass', f: 2600, q: 1.2 }); },
+  estala(t) { nota(t, 'triangle', [1240, 520], .06, .17); nota(t, 'ruido', 1, .03, .12, { t: 'bandpass', f: 3100, q: 1 }); nota(t + .05, 'triangle', [640, 300], .06, .08); },
   // encontros das duplas
   rosna(t) { nota(t, 'sawtooth', [118, 96], .26, .12, { f: [700, 420], q: 2, treme: [38, .5], sobe: .04, segura: .6 }); },
   fino(t) { nota(t, 'sawtooth', [720, 470], .08, .11, { t: 'bandpass', f: [1700, 1000], q: 1.4 }); nota(t + .11, 'sawtooth', [760, 480], .08, .11, { t: 'bandpass', f: [1700, 1000], q: 1.4 }); },
   mia(t) { nota(t, 'sawtooth', [520, 880], .12, .08, { t: 'bandpass', f: [900, 2100], q: 2.2, sobe: .03 }); nota(t + .11, 'sawtooth', [880, 430], .26, .08, { t: 'bandpass', f: [2100, 800], q: 2.2, sobe: .01, segura: .3 }); },
   estica(t) { nota(t, 'triangle', [180, 720], .10, .10); nota(t + .10, 'triangle', [900, 240], .12, .07); },
   papelao(t) { nota(t, 'ruido', 1, .11, .16, { f: [1100, 260], q: 1.2 }); nota(t, 'triangle', [150, 90], .10, .12); nota(t + .07, 'ruido', 1, .06, .08, { f: [1500, 500] }); },
+  amassa(t) { for (const d of [0, .05, .09, .15]) nota(t + d, 'ruido', 1, .045, .09, { t: 'bandpass', f: [3400, 2100], q: 1.1, sobe: .004 }); },
   fita(t) { nota(t, 'ruido', 1, .24, .10, { t: 'bandpass', f: [1400, 3600], q: 2.5, sobe: .02, segura: .8, treme: [55, .4] }); },
   abre(t) { nota(t, 'ruido', 1, .10, .20, { f: [420, 1500], q: 1, sobe: .01 }); nota(t + .06, 'triangle', [120, 70], .16, .14); },
   inspira(t) { nota(t, 'ruido', 1, .20, .07, { t: 'bandpass', f: [1500, 3200], q: 2, sobe: .16 }); },

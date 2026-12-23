@@ -20,6 +20,6 @@ export default defineConfig({
         { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     },
-    workbox: { clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/] }
+    workbox: { clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/], navigateFallbackDenylist: [/\/android\//, /versao\.json/] }
   })]
 });

@@ -1,4 +1,4 @@
-// O que aparece em volta do motoboy: estrada, rampa, celular, farol e o petisco do caramelo.
+// O que aparece em volta do motoboy: estrada, rampa, celular com o pedido de comida, farol e a coxinha do caramelo.
 import * as THREE from 'three';
 import { M, mesh, ball, G1 } from './models.js';
 
@@ -31,10 +31,10 @@ export function estrada(cena) {
   };
 }
 
-// celular que toca na frente dele e fica verde quando aceita a corrida
+// celular que toca na frente dele e fica verde quando ele aceita o pedido; na tela, um lanche
 export function celular() {
   const g = new THREE.Group(), tela = bloco('#53c7f0', 0, 0, -.022, .185, .30, .012), ok = bloco('#49cf62', 0, 0, -.024, .185, .30, .012), b = '#fff5dc';
-  g.add(bloco('#2c2a2e', 0, 0, 0, .225, .38, .04), tela, ok, bloco(b, 0, .02, -.032, .085, .085, .006), bloco('#c9603a', 0, .02, -.036, .05, .02, .006), bloco(b, 0, -.10, -.032, .12, .025, .006));
+  g.add(bloco('#2c2a2e', 0, 0, 0, .225, .38, .04), tela, ok, bloco(b, 0, .03, -.032, .125, .125, .006), bloco('#e0962f', 0, .062, -.037, .085, .032, .008), bloco('#5da84c', 0, .038, -.038, .095, .010, .008), bloco('#7a3b1d', 0, .022, -.037, .088, .018, .008), bloco('#e0962f', 0, .000, -.037, .085, .020, .008), bloco(b, 0, -.10, -.032, .12, .025, .006));
   return { grupo: g, anda(t, toca, aceita) {
     const nasce = sat((t - toca + .08) / .12), some = sat((t - aceita - .16) / .12), toca1 = t > toca && t < aceita ? 1 : 0;
     g.visible = nasce > 0 && some < 1; g.scale.setScalar(Math.max(.001, (nasce + .25 * Math.sin(Math.PI * nasce)) * (1 - some) * (1 + .18 * Math.sin(Math.PI * sat((t - aceita) / .14)))));
@@ -48,9 +48,9 @@ export function farol() {
   m.position.set(0, .765 - .315, .285 + .108); m.rotation.x = -.2; m.renderOrder = 3; return m;
 }
 
-// ossinho
+// coxinha: o petisco que tira o caramelo do caminho
 export function petisco() {
-  const g = new THREE.Group(), c = '#fff0d2'; g.add(bloco(c, 0, 0, 0, .19, .055, .055)); for (const x of [-.10, .10]) for (const y of [-.032, .032]) g.add(ball(.045, c, x, y, 0)); return g;
+  const g = new THREE.Group(), c = '#d98a2b', a = ball(.088, c, 0, 0, 0), b = mesh(G1('bico', () => new THREE.ConeGeometry(.072, .15, 18)), c, 0, .092, 0); for (let i = 0; i < 9; i++) g.add(ball(.012, '#f0b45a', .083 * Math.cos(i * 2.4), -.03 + .009 * i, .083 * Math.sin(i * 2.4))); g.add(a, b); return g;
 }
 // castanha que a arara joga para o caramelo
 export function castanha() { const g = new THREE.Group(), a = ball(.075, '#8a4f24', 0, 0, 0), b = ball(.05, '#c99a63', 0, .045, 0); a.scale.y *= .8; b.scale.y *= .5; g.add(a, b); return g; }

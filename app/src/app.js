@@ -1,10 +1,9 @@
 import { Peer } from 'peerjs';
 import { abreSala } from './online.js';
-import { ligaApp } from './aparelho.js';
+import { ligaApp, app } from './aparelho.js';
 import { initialState, legalMoves, applyMove, inCheck, posKey, toSAN, insufficient, bestMove, opp } from './engine.js';
-import { $, G, Clay, S, cur } from './state.js';
-import { T3 } from './board3d.js';
-import { loadSkin } from './skin.js';
+import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
+import { mesa } from './mesa.js';
 import { sfx, tone } from './sound.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
@@ -12,14 +11,22 @@ import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 const TEAM_NAME = { w: 'Amarelo', b: 'Verde' };
 const TEAM_COL = { w: '#F2C230', b: '#12994A' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
-const useSvg = (code, cls = '') => `<img src="${T3.portrait(code)}" alt="${NOME_CURTO[code[1]]} ${TEAM_NAME[code[0]]}" class="${cls}">`;
+const useSvg = (code, cls = '') => `<img src="${mesa.portrait(code)}" alt="${NOME_CURTO[code[1]]} ${TEAM_NAME[code[0]]}" class="${cls}">`;
 
-// ---------- tabuleiro 3D ----------
-function drawTiles() { T3.init($('stage')); }
-function drawCoords() { T3.setSide(G.flipped); }
-// ---------- render ----------
-function render(anim) { T3.render(anim); renderSide(); }
-function renderHL() { T3.renderHL(); }
+// ---------- tabuleiro: 3D ou 2D, cada jogador vê do seu lado ----------
+const drawCoords = ja => mesa.setSide(G.flipped, ja);
+async function trocaVisao(v) {
+  if (v === '3d' && Clay.visao === '2d' && !mesa.T3) $('visao3').textContent = 'Abrindo…';
+  let ok = false; try { ok = await mesa.usa(v, $('stage')); } catch (e) { console.warn('3D indisponível', e); $('statusSub').textContent = 'Este aparelho não abriu o 3D. O 2D continua valendo.'; }
+  $('visao3').textContent = '3D'; if (!ok) return false; S.pauseUntil = Math.min(S.pauseUntil, performance.now());
+  guardaAjustes(); mostraVisao(); return true;
+}
+function mostraVisao() {
+  document.body.classList.toggle('em2d', Clay.visao === '2d'); $('visao2').setAttribute('aria-pressed', Clay.visao === '2d'); $('visao3').setAttribute('aria-pressed', Clay.visao === '3d');
+  legend(); drawCoords(true); render();
+}
+function render(anim, solto) { mesa.render(anim, null, solto); renderSide(); }
+function renderHL() { mesa.renderHL(); }
 
 function renderSide() {
   const st = cur();
@@ -71,7 +78,7 @@ function canHumanMove() {
   return cur().turn === G.human;
 }
 
-function doMove(m, fromCpu) {
+function doMove(m, solto) {
   tick(); if(G.over || Clay.lab)return; S.bank.push({...S.clock});
   const st = cur(), legal = legalMoves(st);
   const san = toSAN(st, m, legal);
@@ -83,10 +90,10 @@ function doMove(m, fromCpu) {
   if (m.castle === 'Q') anim.push([m.to - 2, m.to + 1]);
   checkEnd();
   sfx(G.over ? 'end' : inCheck(n) ? 'check' : m.cap ? 'cap' : 'move');
-  if(Clay.haptic)navigator.vibrate?.(20);render(anim); S.pauseUntil=performance.now()+T3.duration;
+  if(Clay.haptic)navigator.vibrate?.(20);render(anim, solto); S.pauseUntil=performance.now()+mesa.duration;
   save();
   if (G.mode === 'online') { guardaSala(); G.sala?.manda(); }
-  if (G.over) setTimeout(showEnd, T3.duration + (G.over.win && !Clay.reduce ? 2300 : 50)); // dá tempo de ver a coroa rolar
+  if (G.over) setTimeout(showEnd, mesa.duration + (G.over.win && !Clay.reduce ? 2300 : 50)); // dá tempo de ver a coroa rolar
   else maybeCpu();
 }
 
@@ -147,7 +154,7 @@ function maybeCpu() {
       if (performance.now() < Math.max(S.pauseUntil + 100, t0 + 450)) { setTimeout(joga, 50); return; }
       G.thinking = false;
       const real = legalMoves(cur()).find(x => x.from === m.from && x.to === m.to && (x.promo || null) === (m.promo || null));
-      if (real) doMove(real, true); else renderSide();
+      if (real) doMove(real); else renderSide();
     };
     joga();
   };
@@ -155,8 +162,8 @@ function maybeCpu() {
   else setTimeout(() => finish(bestMove(st, G.level)), 30);
 }
 
-// ---------- clique no tabuleiro 3D ----------
-T3.onSquare = sq => {
+// ---------- toque e arrasto no tabuleiro ----------
+mesa.onSquare = sq => {
   if (!canHumanMove()) return;
   const p = cur().bd[sq];
   if (G.sel >= 0 && G.sel !== sq && !(p && p[0] === cur().turn)) {
@@ -168,8 +175,18 @@ T3.onSquare = sq => {
   else { G.sel = -1; renderHL(); }
 };
 
+mesa.podePegar = sq => sq >= 0 && canHumanMove() && cur().bd[sq]?.[0] === cur().turn;
+mesa.pegou = sq => { G.sel = sq; renderHL(); };
+// devolve true se virou lance; a promoção volta a peça para a casa e pergunta antes
+mesa.soltou = (de, para) => {
+  const ms = canHumanMove() ? legalMoves(cur()).filter(m => m.from === de && m.to === para) : [];
+  if (!ms.length) return false;
+  if (ms[0].promo) { askPromo(ms); return false; }
+  doMove(ms[0], mesa.solta(para)); return true;
+};
+
 // tocar no tabuleiro durante uma cena pula a cena
-T3.onSkip = () => { S.pauseUntil = Math.min(S.pauseUntil, performance.now()); };
+mesa.onSkip = () => { S.pauseUntil = Math.min(S.pauseUntil, performance.now()); };
 
 // ---------- controles ----------
 function newGame() {
@@ -198,8 +215,10 @@ $('endNew').onclick = () => {
 };
 $('endClose').onclick = () => $('endModal').classList.remove('on');
 $('undoBtn').onclick = undo;
-$('flipBtn').onclick = () => { G.flipped = !G.flipped; T3.spin(); save(); };
-$('sndBtn').onclick = () => { G.sound = !G.sound; $('sndBtn').textContent = G.sound ? 'Som ligado' : 'Sem som'; save(); };
+$('flipBtn').onclick = () => { G.flipped = !G.flipped; drawCoords(); renderHL(); save(); };
+$('giraE').onclick = () => mesa.T3.gira(-1); $('giraD').onclick = () => mesa.T3.gira(1); $('centra').onclick = () => { mesa.T3.resetView(); drawCoords(); };
+$('visao2').onclick = () => trocaVisao('2d'); $('visao3').onclick = () => trocaVisao('3d');
+$('sndBtn').onclick = () => { G.sound = !G.sound; $('sndBtn').textContent = G.sound ? 'Som ligado' : 'Sem som'; guardaAjustes(); };
 $('menuBtn').onclick = () => showStart('startHome');
 $('goSolo').onclick = () => showStart('startSolo');
 $('goMulti').onclick = () => showStart('startMulti');
@@ -226,7 +245,7 @@ function syncControls() {
 function save() {
   try {
     if(G.mode!=='cpu')return; localStorage.setItem('xadrezClay', JSON.stringify({
-      clock:S.clock,bank:S.bank,limit:$('limit').value,mv: G.moves.map(m => [m.from, m.to, m.promo || '']), mode: G.mode, human: G.human, level: G.level, flipped: G.flipped, sound: G.sound
+      clock:S.clock,bank:S.bank,limit:$('limit').value,mv: G.moves.map(m => [m.from, m.to, m.promo || '']), mode: G.mode, human: G.human, level: G.level, flipped: G.flipped
     }));
   } catch (e) { }
 }
@@ -235,7 +254,7 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem('xadrezClay') || localStorage.getItem('xadrezBR') || 'null'); if (!d || d.mode !== 'cpu') return;
     if(d.clock){S.clock=d.clock;S.bank=d.bank||[];$('limit').value=d.limit;}
-    Object.assign(G, { mode: d.mode, human: d.human, level: d.level, flipped: d.flipped, sound: d.sound !== false });
+    Object.assign(G, { mode: d.mode, human: d.human, level: d.level, flipped: d.flipped });
     for (const [f, t, pr] of d.mv) {
       const st = cur(), legal = legalMoves(st);
       const m = legal.find(x => x.from === f && x.to === t && (x.promo || '') === pr); if (!m) break;
@@ -277,6 +296,7 @@ const lista = () => G.moves.map(m => [m.from, m.to, m.promo || '']);
 // manda o convite: no tablet e no celular abre a lista de apps (WhatsApp e outros); no PC copia
 async function convida(btn) {
   const url = linkFor(G.room), diz = t => { const a = btn.textContent; btn.textContent = t; setTimeout(() => { if (btn.isConnected) btn.textContent = a; }, 1800); };
+  if (app) { app.manda('Bora jogar um Xadrezim? ' + url); return; }
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Xadrezim', text: 'Bora jogar um Xadrezim?', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); diz('Copiado!'); } catch (e) { prompt('Copie o link da sala:', url); }
 }
@@ -343,7 +363,7 @@ function applyRemote({ j, mv }) {
   guardaSala();
   render(!nova && um ? steps(G.moves.at(-1)) : undefined);
   if (um && !nova) sfx(G.over ? 'end' : inCheck(cur()) ? 'check' : G.moves.at(-1).cap ? 'cap' : 'move');
-  if (G.over) { const p = G.partida; setTimeout(() => { if (G.mode === 'online' && G.partida === p) showEnd(); }, um ? T3.duration + (G.over.win && !Clay.reduce ? 2300 : 50) : 50); } // dá tempo de ver a coroa rolar
+  if (G.over) { const p = G.partida; setTimeout(() => { if (G.mode === 'online' && G.partida === p) showEnd(); }, um ? mesa.duration + (G.over.win && !Clay.reduce ? 2300 : 50) : 50); } // dá tempo de ver a coroa rolar
 }
 function voltaBotao() {
   const d = salaSalva(), b = $('voltaSala'); b.hidden = !d || d.fim || !d.amigo || (G.mode === 'online' && G.sala);
@@ -363,12 +383,22 @@ document.addEventListener('visibilitychange', acorda);
 window.addEventListener('online', acorda);
 window.addEventListener('pagehide', () => { guardaSala(); G.sala?.tchau(); });
 
+// botão voltar do Android: fecha o que estiver aberto, depois vai ao menu; devolve false quando já está no menu
+window.voltar = () => {
+  if ($('settings').open) $('settings').close(); else if (Clay.lab) $('exit').click();
+  else if ($('promoModal').classList.contains('on')) $('promoModal').classList.remove('on'); else if ($('endModal').classList.contains('on')) $('endModal').classList.remove('on');
+  else if (!$('startModal').classList.contains('on') || $('startHome').style.display === 'none') showStart('startHome'); else return false;
+  return true;
+};
+
 // ---------- início ----------
 async function start() {
-  try { await loadSkin('brazilian-core', p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }); }
-  catch (e) { console.warn('skin não carregou, usando as peças de reserva', e); }
-  boot(); drawTiles(); legend(); load(); syncControls(); drawCoords(); render();
-  $('loading').remove();
+  boot(); load(); syncControls();
+  // em internet lenta dá para começar no 2D sem esperar as peças 3D; em aparelho que não abre o 3D, o 2D entra sozinho
+  const ja2d = new Promise(ok => { $('ja2d').onclick = () => { Clay.visao = '2d'; ok(false); }; setTimeout(() => { if ($('ja2d')) $('ja2d').hidden = false; }, 1200); });
+  const abre = mesa.usa(Clay.visao, $('stage'), p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }).catch(e => { console.warn('3D indisponível', e); return false; });
+  if (!await Promise.race([abre, ja2d])) await mesa.usa('2d', $('stage'));
+  mostraVisao(); $('loading').remove();
   const sala = new URLSearchParams(location.search).get('sala');
   ligaApp(); voltaBotao();
   if (sala) { showStart('startMulti'); $('mp2Code').value = sala; joinGame(parseCode(sala)); }
@@ -377,6 +407,6 @@ async function start() {
   if (location.hash === '#dev' && !sala) openLab();
 }
 start();
-if (import.meta.env.DEV) window.jogo = { T3, G, Clay, cur, legalMoves }; // só para os testes
+if (import.meta.env.DEV) window.jogo = { mesa, get T3() { return mesa.T3; }, G, Clay, cur, legalMoves }; // só para os testes
 
-export { TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };
+export { trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };

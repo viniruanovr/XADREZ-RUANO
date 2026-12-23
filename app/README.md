@@ -1,4 +1,4 @@
-# Xadrez Brazilian Core (app)
+# Xadrezim (app)
 
 Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Clay de 17/12/2026, que segue intacto na pasta ao lado.
 
@@ -14,6 +14,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 5. **Skins.** Golden City e parceiros entram como pastas novas em `public/skins`.
 
 ## Onde fica cada coisa
+- `src/mesa.js`: a mesa em uso. O jogo fala só com ela, e ela usa a visão 3D (`src/board3d.js`, baixada só quando precisa) ou a 2D (`src/board2d.js` e o desenho das peças em `src/arte2d.js`, sem Three.js e sem modelos). Aqui também fica o toque: tocar escolhe, arrastar leva a peça.
 - `src/engine.js`: regras e computador. `src/board3d.js`: cena, câmera e animações. `src/app.js`: partida e multiplayer. `src/ui.js`: painéis, relógio e estúdio.
 - Peças com ossos: `src/boneco.js` é a base (poses, mistura, coroa solta). Cada peça tem um arquivo de poses e parada (`onca.js`, `caramelo.js`, `motoboy.js`, `filtro.js`, `planta.js`, `arara.js`) e um de cenas (o mesmo nome com `-cena`). `FICHAS`, em `src/board3d.js`, liga os dois.
 - `src/quatro-patas-cena.js`: corrida, freada e salto de base em base, usados pela onça e pelo caramelo. `src/quadrupede.js`: o galope, com cada pata fixa no chão enquanto apoia.
@@ -41,4 +42,12 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 - `src/rele.js`: a reserva, por dois servidores MQTT públicos (EMQX e HiveMQ), para quando a ligação direta não passa (comum no 4G). Tudo cifrado com chave tirada do código da sala. São servidores de teste: antes do lançamento, trocar por um próprio.
 - `VITE_PEER` e `VITE_RELES` (JSON) trocam os servidores na hora do build.
 - `src/aparelho.js`: instalar, atualizar e manter a tela acesa. A versão nova baixa sozinha; troca no menu, e no meio da partida só avisa. `public/troca.js` passa quem tinha a versão antiga para a nova.
-- Android: o app é o próprio site instalado pelo Chrome. APK fora da loja exige desenvolvedor verificado no Brasil desde 30/09/2026.
+- No 3D a câmera fica presa no lado de cada jogador; os botões giram de 45 em 45 graus e voltam ao lugar. "Câmera livre", nos Ajustes, devolve o giro com o dedo. Um pode jogar no 2D e o outro no 3D.
+
+## App Android (`android/`)
+
+- `android/montar.sh` monta o APK com o jogo de `dist` dentro, então ele abre sem internet. Usa só pacotes livres do Ubuntu; veja o começo do arquivo.
+- `Tela.java` abre o jogo no mesmo endereço do site, com os arquivos do aparelho. `Acervo.java` cuida da atualização: lê `versao.json` do site, baixa só o que mudou, confere o resumo de cada arquivo e troca tudo de uma vez. Teste: `android/teste/TestaAcervo.java`.
+- Publicar o site já atualiza os apps instalados. APK novo só quando mudar algo em `android/`; nesse caso suba `CASCA` em `Tela.java` e em `tools/versao.mjs`.
+- A chave de assinatura não fica no Git. Sem ela, o aparelho não aceita atualizar o app: teria de desinstalar e instalar de novo.
+- Instalar APK direto vale enquanto o Android não exigir desenvolvedor verificado fora das lojas (previsto para 2027): https://developer.android.com/developer-verification/guides/faq
