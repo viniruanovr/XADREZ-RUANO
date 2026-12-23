@@ -284,12 +284,12 @@ function salaSalva() {
   try { const d = JSON.parse(localStorage.getItem('xadrezSala')); return d && Date.now() - d.dt < 3 * 864e5 ? d : null; } catch (e) { return null; }
 }
 function guardaSala() {
-  if (G.mode !== 'online' || !G.sala) return;
+  if (G.mode !== 'online' || !G.sala || G.sala.segunda) return;
   try { localStorage.setItem('xadrezSala', JSON.stringify({ codigo: G.room, papel: G.human, eu: G.sala.eu, amigo: G.sala.amigo, j: G.partida, mv: lista(), fim: !!G.over, dt: Date.now() })); } catch (e) { }
 }
-function saiSala() { G.sala?.fecha(); G.sala = null; G.room = null; }
+function saiSala() { G.sala?.fecha(); G.sala?.solta?.(); G.sala = null; G.room = null; }
 // papel 'w' cria, 'b' entra; de = sala guardada neste aparelho, para voltar à partida
-function entraSala(codigo, papel, de = null) {
+function entraSala(codigo, papel, de = null, segunda = false) {
   saiSala();
   G.mode = 'online'; G.human = papel; G.flipped = papel === 'b'; G.room = codigo; G.partida = de ? de.j : papel === 'w' ? 1 : 0;
   newGame();
@@ -299,7 +299,9 @@ function entraSala(codigo, papel, de = null) {
     codigo, papel, eu, amigo: de?.amigo || null, Peer, peerOpts: PEER_OPTS, reles: RELES,
     partida: () => ({ j: G.partida, mv: lista() }), aoReceber: applyRemote, aoMudar: mudaSala
   });
-  G.sala.eu = eu;
+  G.sala.eu = eu; G.sala.segunda = segunda; // segunda aba do mesmo navegador: não mexe na partida guardada pela primeira
+  const esta = G.sala;
+  if (!segunda) navigator.locks?.request('xadrezim-' + codigo, { ifAvailable: true }, l => l && G.sala === esta && new Promise(ok => { esta.solta = ok; }));
   drawCoords(); render(); mudaSala();
 }
 const SITUACAO = {
@@ -349,9 +351,11 @@ function voltaBotao() {
 }
 $('voltaSala').onclick = () => { const d = salaSalva(); if (d) { showStart('startMulti'); entraSala(d.codigo, d.papel, d); } };
 const hostGame = () => entraSala(sorteia(6), 'w');
-function joinGame(code) {
+async function joinGame(code) {
   if (!code) { $('mp2Box').textContent = 'Cole o link ou o código da sala.'; return; }
   const d = salaSalva();
+  // sala já aberta em outra aba deste navegador: esta aba é o outro jogador (bom para testar sozinho)
+  if (d?.codigo === code && navigator.locks && (await navigator.locks.query()).held.some(l => l.name === 'xadrezim-' + code)) return entraSala(code, d.papel === 'w' ? 'b' : 'w', null, true);
   entraSala(code, d?.codigo === code ? d.papel : 'b', d?.codigo === code ? d : null); // abriu de novo o próprio link: volta com o mesmo time
 }
 const acorda = () => { if (document.visibilityState === 'visible') G.sala?.acorda(); };
