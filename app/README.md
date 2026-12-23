@@ -18,7 +18,8 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 - Peças com ossos: `src/boneco.js` é a base (poses, mistura, coroa solta). Cada peça tem um arquivo de poses e parada (`onca.js`, `caramelo.js`, `motoboy.js`, `filtro.js`, `planta.js`, `arara.js`) e um de cenas (o mesmo nome com `-cena`). `FICHAS`, em `src/board3d.js`, liga os dois.
 - `src/quatro-patas-cena.js`: corrida, freada e salto de base em base, usados pela onça e pelo caramelo. `src/quadrupede.js`: o galope, com cada pata fixa no chão enquanto apoia.
 - `src/motoboy-cena.js`: estrada em L quando o caminho está livre, rampa e salto por cima quando há peça no caminho. `src/motoboy-enfeites.js`: estrada, celular, farol e petisco.
-- `src/saidas.js`: como cada peça capturada sai de cena. `src/particulas.js`: água, terra, folhas e penas, sempre em função do tempo. `src/rosto.js`: pálpebras, língua e o pingo do filtro. `src/sound.js`: todos os sons, sintetizados na hora (sem arquivos).
+- `src/duplas.js`: o encontro próprio de cada dupla (quem captura + quem é capturada), com adereços, sons e partículas. `src/reacoes.js`: vizinhas que reagem, rei assustado no xeque e a promoção.
+- `src/saidas.js`: como cada peça capturada sai de cena na variação comum. `src/particulas.js`: água, terra, folhas e penas, sempre em função do tempo. `src/rosto.js`: pálpebras, língua e o pingo do filtro. `src/sound.js`: todos os sons, sintetizados na hora (sem arquivos).
 - `src/skin.js`: carrega a skin. `src/models.js`: peças de reserva, usadas enquanto uma peça não tem modelo final.
 - `public/skins/brazilian-core/skin.json`: quais peças a skin tem e a altura de cada uma (1 = uma casa).
 

@@ -19,7 +19,7 @@ export function particulas(lista, A, rumo) {
     const l = lista.filter(q => q.tipo === k); if (!l.length) continue; const [geo, cor, op, forma] = TIPOS[k];
     const m = new THREE.InstancedMesh(geo(), tinta[k] ||= new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: op < 1 ? .38 : .06, roughness: op < 1 ? .25 : .8, transparent: op < 1, opacity: op, depthWrite: op === 1 || k === 'agua' }), l.length); m.frustumCulled = false; m.castShadow = op === 1; m.raycast = () => {}; g.add(m); malhas.push([m, l, forma]);
   }
-  return {
+  const tudo = {
     grupo: g,
     anda(s) {
       for (const [m, l, f] of malhas) {
@@ -39,6 +39,7 @@ export function particulas(lista, A, rumo) {
     },
     fim() { for (const [m] of malhas) m.dispose(); g.removeFromParent(); }
   };
+  tudo.anda(-1); return tudo;                                               // começa invisível, mesmo antes do primeiro quadro
 }
 // número repetível entre 0 e 1: os dois aparelhos veem as mesmas gotas
 export const acaso = i => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };

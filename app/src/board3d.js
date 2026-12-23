@@ -24,6 +24,8 @@ import { cenaPlanta } from './planta-cena.js';
 import { ARARA, POUSADA, paradaArara } from './arara.js';
 import { cenaArara } from './arara-cena.js';
 import { espera, foge, vasoRola, filtroGira, restos } from './saidas.js';
+import { DUPLAS, prepara, partesDaDupla, graveto, poeMoto } from './duplas.js';
+import { reage, sustoDoRei, encara, onda, medalha, promove, DURA } from './reacoes.js';
 import { particulas, acaso } from './particulas.js';
 
 // peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
@@ -272,7 +274,13 @@ pieceObjs.forEach((o,i)=>{
     if(sel)ator.mem.desde??=t;else ator.mem.desde=null;
     let olhar=null;const quem=sel&&t-ator.mem.desde<1500?camera.position:foco;
     if(quem){const y=Math.atan2(quem.x-o.position.x,quem.z-o.position.z)-o.userData.yaw;olhar=Math.max(-68,Math.min(68,Math.atan2(Math.sin(y),Math.cos(y))*180/Math.PI))}
-    ator.b.aplica(ator.f.parada(ator.mem,t,dt,i,olhar,est==='calma'&&latem&&foco&&foco.distanceTo(o.position)<PERTO?'late':est));ator.rosto?.(ator.mem);if(rei&&est==='perdeu')coroaRola(o,ator,t);return;
+    let pose=ator.f.parada(ator.mem,t,dt,i,olhar,est==='calma'&&latem&&foco&&foco.distanceTo(o.position)<PERTO?'late':est);
+    // vizinhas a até duas casas reagem a quem passa e voltam à parada quando ele se afasta
+    const d=foco&&passa?Math.hypot(foco.x-o.position.x,foco.z-o.position.z):9,mem=ator.mem;if(d>1.9&&d<9)mem.longe=true;mem.perto=(mem.perto||0)+((d<9?1-ease(sat((d-.75)/1.25)):0)-(mem.perto||0))*(1-Math.exp(-dt*9));
+    if(passa&&mem.perto>.01&&(mem.longe||o.userData.code[1]!=='k')){if(foco)mem.de=Math.atan2(foco.x-o.position.x,foco.z-o.position.z)-o.userData.yaw;const k=o.userData.code[1],amigo=o.userData.code===passa,s=t/1000;pose=(mem.soma||=new Float32Array(pose.length)).fill(0).map((_,j)=>pose[j]);ator.corpo.position.y=reage(pose,k,passa[1],mem.perto,mem.de||0,s,amigo);mem.fora=true;
+      if(mem.perto>.62&&!reclamou&&(k==='k'&&passa[1]==='q'||k==='p'&&amigo)){reclamou=true;som(k==='k'?'grito':'late')}}
+    else if(mem.fora){mem.fora=false;ator.corpo.position.y=0}
+    ator.b.aplica(pose);ator.rosto?.(ator.mem);if(rei&&est==='perdeu')coroaRola(o,ator,t);return;
   }
   const g=o.children[0],k=o.userData.code[1],sel=!Clay.lab&&i===G.sel;
   const a=Clay.reduce?0:Math.sin(t/460+i*3), phase=(Math.floor(t/3500)+i)%4;
@@ -395,11 +403,13 @@ return {aqui,poeira,fim(){if(coadjuvante)return;if(lado===eu)lado=null;foco=null
 }
 const EIXOY=new THREE.Vector3(0,1,0);
 // ---------- cena de uma peça com ossos ----------
-function cenaBoneco(o,from,to,m,v,done){
+// bote: vai até a casa vizinha, dá o golpe no ar e volta pelo mesmo caminho para a própria base
+function cenaBoneco(o,from,to,m,v,done,bote){
 const {f,b,corpo,ped,alt,c,corre,escultura}=atores.get(o),g=o.children[0],yaw=o.userData.yaw,A=sqPos(from),B=sqPos(to),L=A.distanceTo(B);
 const casas=Math.max(Math.abs((from&7)-(to&7)),Math.abs((from>>3)-(to>>3))),u=B.clone().sub(A).normalize(),rumo=Math.atan2(u.x,u.z);
 const {aqui,poeira,fim,segue}=palco(o,A,B,L,u,!!m.castle&&o.userData.code[1]!=='k');
-const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE,cena=f.cena(L,casas,v,m.cap?.[1],volta,m.castle&&(m.castle==='K'?'curto':'longo')),ms=duracao(cena.dur);let ev=0;
+const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE,cena=f.cena(L,casas,v,m.cap?.[1],volta,m.castle&&(m.castle==='K'?'curto':'longo'));let ev=0;
+const vaiAte=cena.hit+.08,dur=bote?vaiAte*1.9:cena.dur,ms=duracao(dur),tempo=t=>bote?(t*dur<vaiAte?t*dur:vaiAte-(t*dur-vaiAte)/.9):t*dur;
 const coroa=b.coroa,noAlto=coroa&&{cabeca:coroa.parent,base:b.coroaBase},correndo=coroa&&c&&{cabeca:c.osso.cabeca,base:b.coroaBase.clone().add(new THREE.Vector3(0,-.0835,.010))};
 const local=(x,z,out)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return out.set((x*c-z*s)/SCALE,0,(x*s+z*c)/SCALE)};
 o.position.copy(B);o.userData.anim=true;atores.get(o).rosto?.();
@@ -415,31 +425,26 @@ const poe=t=>{
     // a peça inteira tomba na quina da base
     const i=q.incLado||0,j=q.incFrente||0;if(i||j){corpo.quaternion.premultiply(QI.setFromEuler(EI.set(j*Math.PI/180,volta*q.vira,i*Math.PI/180,'YXZ')).multiply(QJ.setFromAxisAngle(EIXOY,-volta*q.vira)));corpo.position.y+=.25*alt*(Math.abs(Math.sin(i*Math.PI/180))+Math.abs(Math.sin(j*Math.PI/180)));ped.quaternion.copy(corpo.quaternion)}else ped.quaternion.copy(corpo.quaternion);
     ped.position.copy(corpo.position);ped.scale.set(l,a,l)}
-  else{local(-u.x*L,-u.z*L,velho.position);pe(velho,q.sai);pe(ped,brota(q.entra))}
+  else{local(-u.x*L,-u.z*L,velho.position);pe(velho,bote?1:q.sai);pe(ped,bote?0:brota(q.entra))}
   if(corre){escultura.visible=!q.corre;corre.visible=q.corre}(q.corre?c:b).aplica(q.pose);if(!coroa)return;const onde=q.corre?correndo:noAlto;if(coroa.parent!==onde.cabeca)onde.cabeca.add(coroa);return onde;
 };
-const solta=coroa&&ensaiaCoroa(coroa,poe,cena.dur,altura,f.eixo);
-const chuva=cena.particulas?.length&&Clay.fx?particulas(cena.particulas,A,rumo):null;if(chuva)fx.add(chuva.grupo);
+const solta=coroa&&ensaiaCoroa(coroa,poe,bote?vaiAte:cena.dur,altura,f.eixo);
+const chuva=!bote&&cena.particulas?.length&&Clay.fx?particulas(cena.particulas,A,rumo):null;if(chuva)fx.add(chuva.grupo);
 const bola=cena.objeto&&Clay.fx?S(.095,COL.yellow,0,0,0):null;if(bola){bola.add(Tor(.93,.2,COL.red,0,0,0));fx.add(bola)}
-return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
-  const s=t*cena.dur;const onde=poe(s);chuva?.anda(s);if(coroa)solta(s,onde.base);
+return {ms,dur,rumo:u,hit:cena.hit/dur,poe:t=>{
+  const s=Math.max(0,tempo(t));const onde=poe(s);chuva?.anda(s);if(coroa)solta(s,onde.base);
   if(bola){const p=cena.objeto(s),d=p.x*altura-L;bola.visible=!p.some;bola.position.set(B.x+u.x*d,p.y*altura+.035,B.z+u.z*d);bola.rotation.set(p.gira*u.z,0,-p.gira*u.x);bola.scale.setScalar(Math.max(.001,p.tam)*.095)}
   while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='pousa'&&coroa)setTimeout(()=>som('coroa'),70);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
   segue(s,t);
 },fim(){
   chuva?.fim();velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.rotation.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
-  escultura.visible=true;if(corre)corre.visible=false;if(coroa){noAlto.cabeca.add(coroa);coroa.position.copy(b.coroaBase);coroa.rotation.set(0,0,0)}b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;fim();done()
+  escultura.visible=true;if(corre)corre.visible=false;if(coroa){noAlto.cabeca.add(coroa);coroa.position.copy(b.coroaBase);coroa.rotation.set(0,0,0)}b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;if(bote)o.position.copy(A);fim();done()
 }};
 }
 // segundos da cena no ritmo de cada modo
 const duracao=s=>s*1000*(Clay.mode==='cinematic'?1.3:Math.max(.74,Math.min(.86,2.35/s)));
 // ---------- cena do motoboy ----------
 const QI=new THREE.Quaternion(),QJ=new THREE.Quaternion(),EI=new THREE.Euler(),EUL=new THREE.Euler(0,0,0,'YXZ');
-// põe a moto com o pneu de trás no ponto dado, girada e tombada em volta dele; casa = onde está o grupo da peça
-function poeMoto(corpo,alt,casa,yaw,pneu,rumo,tomba){
-  EUL.set(0,rumo,tomba*Math.PI/180);corpo.position.set(0,-.152*alt,.108*alt).applyEuler(EUL).multiplyScalar(SCALE).add(pneu).sub(casa).divideScalar(SCALE).applyAxisAngle(EIXOY,-yaw);
-  EUL.y-=yaw;corpo.rotation.copy(EUL);
-}
 // caramelo capturado pelo motoboy: ganha um petisco no ar e pula para o lado atrás dele
 function ganhaPetisco(o,p,lado,de,osso=petisco()){
   const {f,b,c,corpo,escultura,corre,ped,alt}=atores.get(o),yaw=o.userData.yaw,rumo=Math.atan2(lado.x,lado.z),volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),cena=f.cena(.8,1,2,null,volta),pulo=cena.eventos.find(e=>e[1]==='pulo'&&e[0]>.3)?.[0]??.5,a=new THREE.Vector3(),z=new THREE.Vector3();fx.add(osso);
@@ -464,7 +469,7 @@ function perdeEquilibrio(o,p,lado){
     const treme=sat((w+.55)/.5),q=sat(w/.30),quica=w>.30?9*Math.abs(Math.sin((w-.30)*17))*Math.exp(-(w-.30)*9):0,tomba=-s*(w<0?-15*treme*Math.sin(w*17):84*q*q-quica),sai=ease(sat((w-.46)/.2)),e=Math.max(.001,1-sai);
     pose.set(PARADO);const susto=ease(sat((w+1.05)/.22)),inc=w<0?-15*susto+6*treme*Math.sin(w*23):-15+41*q;for(const n of ['moto','rodaT','rodaF','coxaE','coxaD'])pose[I[n]]=inc;pose[I.torso]=inc*.6;pose[I.mochila]=inc*.5;pose[I.torso+2]=-tomba*(w<0?.5:.1);pose[I.cabeca]=w<0?6*treme:inc*.3;pose[I.cabeca+1]=w<0?20*treme*Math.sin(w*9):0;pose[I.cabeca+2]=-tomba*(w<0?.7:.15);
     b.aplica(pose);pneu.copy(p).addScaledVector(frente,-.108*alt*SCALE-.17*susto).addScaledVector(dir,s*(.30*q+.12*sat((w-.2)/.3)));pneu.y=p.y+.173*(1-q*q)+.12*q*q+.16*Math.sin(Math.PI*q);
-    corpo.scale.setScalar(alt*e);poeMoto(corpo,alt*e,p,yaw,pneu,yaw,tomba);ped.scale.setScalar(Math.max(.001,1-ease(sat((w-.02)/.2))));
+    corpo.scale.setScalar(alt*e);poeMoto(corpo,alt*e,p,yaw,pneu,yaw,tomba,SCALE);ped.scale.setScalar(Math.max(.001,1-ease(sat((w-.02)/.2))));
   };
 }
 // corredor: as peças ao lado da linha se inclinam e dão passagem enquanto a moto passa entre elas
@@ -491,7 +496,7 @@ o.position.copy(B);o.userData.anim=true;atores.get(o).rosto?.();
 const velho=ped.clone();g.add(velho);const pe=(p,e)=>{p.visible=e>.01;p.position.y=-(1-e)*.36/SCALE;p.scale.y=.6+.4*Math.min(1.1,e)},brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;
 const poe=s=>{
   const q=cena.quadro(s);aqui.set(q.x,B.y+q.y,q.z);
-  poeMoto(corpo,alt,B,yaw,aqui,q.rumo+q.giro*Math.PI/180,q.tomba);b.aplica(q.pose);
+  poeMoto(corpo,alt,B,yaw,aqui,q.rumo+q.giro*Math.PI/180,q.tomba,SCALE);b.aplica(q.pose);
   velho.position.copy(A).sub(B).divideScalar(SCALE).applyAxisAngle(EIXOY,-yaw);pe(velho,q.sai);pe(ped,brota(q.entra));
   if(rico){
     rua.anda(cena.distancia(s),sat((s-cena.aceita+.1)/.5),sat((s-cena.pousou-.05)/.3));cel.anda(s,cena.toca,cena.aceita);cel.grupo.position.set(aqui.x+Math.sin(q.rumo)*.58,B.y+1.36,aqui.z+Math.cos(q.rumo)*.58);cel.grupo.rotation.set(-.1,Math.atan2(cel.grupo.position.x-camera.position.x,cel.grupo.position.z-camera.position.z),cel.grupo.rotation.z,'YXZ');luz.material.opacity=.26*q.farol;luz.visible=q.farol>.01;
@@ -508,7 +513,7 @@ return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
 }};
 }
 const PERTO=2.3,pertoDeCao=(A,B)=>[...pieceObjs.values()].some(o=>!o.userData.anim&&o.userData.boneco==='caramelo'&&Math.min(o.position.distanceTo(A),o.position.distanceTo(B))<PERTO);
-let foco=null,latem=false,emXeque=null;
+let foco=null,latem=false,emXeque=null,passa=null,reclamou=false;
 // rainha capturada: a coroa salta, quica no tabuleiro e some
 function coroaCai(c,dona,p,lado,ms,hit){
   // fica na cabeça até o golpe; só então se solta
@@ -530,48 +535,93 @@ function coroaRola(o,ator,t){
   // cai de lado e assenta com um último balanço
   c.quaternion.copy(q.giro).premultiply(QI.setFromEuler(EI.set(0,0,-lado*(1.78*Math.min(1,s/.42)+(ar?0:.16*Math.sin(s*15)*Math.exp(-(s-.8)*5))),'YXZ'))).premultiply(QJ.setFromAxisAngle(EIXOY,-lado*2.6*u));
 }
+// promoção: medalha no peito, rodopio e a peça escolhida
+function promocao(cao,nova,fim){
+  const p=nova.position,y=p.y,m=medalha(),lista=Array.from({length:34},(_,i)=>{const a=i*2.4;return{tipo:i%3?'fagulha':'poeira',t:.60+.006*i,vida:.55,p:[0,.45,0],v:[(1.1+acaso(i))*Math.cos(a),1.5+1.6*acaso(i+9),(1.1+acaso(i+4))*Math.sin(a)],g:5,r:.03+.03*acaso(i+2)}}),chuva=particulas(lista,p,0);
+  fx.add(m,chuva.grupo);m.scale.setScalar(.001);const sons=[[0,'late'],[.24,'coroa'],[.40,'medalha'],[1.06,'pousa']];let n=0;cao.userData.anim=true;
+  tweens.push({dur:DURA*1000,fn:t=>{const s=t*DURA;promove(cao,nova,m,nova.userData.yaw,y,t<1?s:DURA);chuva.anda(s);while(n<sons.length&&s>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}},done(){chuva.fim();solta(cao);cao.removeFromParent();nova.visible=true;nova.position.y=y;nova.userData.anim=false;fx.clear();fim()}});
+}
+// xeque: quem ameaça mostra a que veio e a arara se assusta. A onça ruge de longe; colada no rei, dá o bote e ele escapa voando
+const SONS_XEQUE={p:[[.18,'late'],[.36,'late']],n:[[.16,'bi'],[.34,'bi']],b:[[.2,'corte']],r:[[.2,'jato']],q:[[.16,'ruge']],k:[]};
+function ameaca(o,de,rei){
+  const r=pieceObjs.get(rei),k=o.userData.code[1],a=atores.get(o),ar=atores.get(r),A=sqPos(de),B=sqPos(rei),perto=k==='q'&&a&&Math.max(Math.abs((de&7)-(rei&7)),Math.abs((de>>3)-(rei>>3)))===1,giro=Math.atan2(B.x-A.x,B.z-A.z)-o.userData.yaw,vira=Math.atan2(Math.sin(giro),Math.cos(giro)),dur=k==='q'?1.05:.80;
+  if(!a||!ar)return{ms:0,anda:fim=>fim()};
+  const susto=(ms,voo,fim)=>{r.userData.anim=true;const estava=ar.mem.v&&new Float32Array(ar.mem.v);const penas=particulas(Array.from({length:voo?7:3},(_,i)=>({tipo:'pena',t:.30*ms/1000+.04*i,vida:1,p:[0,1.15,0],v:[1.4*(acaso(i)-.5),.7,1.4*(acaso(i+5)-.5)],g:3,ar:2.4,r:.08,gira:4})),B,0);fx.add(penas.grupo);let g=false;tweens.push({dur:ms,fn:t=>{if(!r.userData.anim)r.userData.anim=true;sustoDoRei(ar,t,ms/1000,voo,estava);penas.anda(t*ms/1000);if(!g&&t>.26){g=true;if(t<1)som(voo?'asa':'grito')}},done(){penas.fim();r.userData.anim=false;fim()}})};
+  if(perto){
+    const L=A.distanceTo(B),ms=duracao(a.f.cena(L,1,0,'k',vira).hit*1.9+.152);
+    return{ms,anda:fim=>{let n=2;const junta=()=>{if(!--n){fx.clear();fim()}},c=cenaBoneco(o,de,rei,{cap:'wk'},0,junta,true);som('ruge');c.poe(0);tweens.push({dur:c.ms,fn:c.poe,done:c.fim});susto(c.ms,true,junta)}};
+  }
+  const ms=dur*1000;
+  return{ms,anda:fim=>{
+    const aneis=k==='q'?[0,1,2].map(onda):[],u=B.clone().sub(A).normalize(),sons=SONS_XEQUE[k];let n=0,m=2;const junta=()=>{if(!--m){fx.clear();fim()}};fx.add(...aneis);if(k==='q')o.userData.anim=true;foco=B.clone().setY(.6);const eu=foco;
+    tweens.push({dur:ms,fn:t=>{
+      const s=t*dur;if(k==='q')encara(a,t,vira);
+      else{const h=Math.abs(Math.sin(Math.PI*2*sat((t-.16)/.5)));o.position.copy(A).setY(A.y+.09*h);const i=.10*wave((t-.05)/.8);o.rotation.set(u.z*i,0,-u.x*i)}
+      aneis.forEach((x,j)=>{const w=(s-.16-j*.12)/.42;x.visible=w>0&&w<1;if(!x.visible)return;x.position.lerpVectors(A,B,.12+.8*w).setY(.95+.12*w);x.rotation.y=Math.atan2(u.x,u.z);x.scale.setScalar(.10+.32*w);x.material.opacity=.85*(1-w)});
+      while(n<sons.length&&s>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}
+    },done(){o.position.copy(A);o.rotation.set(0,0,0);if(k==='q'){a.mem.v=null;o.userData.anim=false}if(foco===eu)foco=null;junta()}});
+    susto(ms,false,junta);
+  }};
+}
 // a mesma partida dá sempre a mesma variação, nos dois aparelhos, e nunca repete a anterior do mesmo tipo
 function variacao(moves,i){
 const tipo=m=>{const q='pqrbk'.includes(m.piece[1])&&proto[m.piece]?.userData.boneco;return m.piece+(q?porte(Math.max(Math.abs((m.from&7)-(m.to&7)),Math.abs((m.from>>3)-(m.to>>3)))):m.cap?.[1]||'-')};
 const eu=tipo(moves[i]);let n=0;for(let j=0;j<i;j++)if(tipo(moves[j])===eu)n++;
-return eu[1]==='q'?n%2:(n+moves[0].from+moves[0].to)%3
+const inicio=moves[0].from+moves[0].to,m=moves[i];
+// captura: o encontro próprio da dupla vem primeiro; a saída comum aparece uma vez a cada três
+if(m.cap&&DUPLAS[eu[1]+m.cap[1]]){let j=0;for(let k=0;k<i;k++)if(moves[k].piece===m.piece&&moves[k].cap===m.cap)j++;return j%3===1?1:eu[1]!=='q'&&(n+inicio)%2?2:0}
+return eu[1]==='q'?n%2:(n+inicio)%3
 }
 T3.animando=()=>tweens.length>0;
 // termina na hora a cena que estiver passando
 T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
 T3.render=function(anim,preview){
-tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;latem=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
+tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
 const v=!m?0:preview?Clay.variant:variacao(G.moves,G.moves.length-1);
+// encontro próprio desta dupla; na variação do meio fica a saída comum da peça
+const encontro=m?.cap&&v!==1&&Clay.fx&&!Clay.reduce&&Clay.mode!=='competitive'?DUPLAS[m.piece[1]+m.cap[1]]:null;
 let ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,cinematic:m.cap?2850:2150}[Clay.mode])/(preview?Clay.speed:1);
-let hit=.46,some=.28,golpe=null,seg=1,dois=0,faltam=anim?.length||1;const limpa=()=>{if(!--faltam)fx.clear()};
+passa=m?m.piece:null;
+let hit=.46,some=.28,golpe=null,seg=1,dois=0,faltam=anim?.length||1;
+// cenas curtas depois do lance: promoção e xeque, uma de cada vez
+const depois=[],continua=()=>depois.shift()?.(continua),limpa=()=>{if(!--faltam){fx.clear();continua()}},rica=m&&Clay.fx&&!Clay.reduce&&Clay.mode!=='competitive';
 st.bd.forEach((p,i)=>{
   if(!p)return;
   const o=makePiece(p);o.userData.sq=i;
   o.position.copy(sqPos(i));pieceLayer.add(o);pieceObjs.set(i,o);
   const step=anim?.find(pair=>pair[1]===i);
   if(step){
+    if(m.promo&&rica&&proto[m.piece]?.userData.boneco){
+      // quem anda é o caramelo; a peça nova só aparece na última casa
+      const cao=makePiece(m.piece);pieceLayer.add(cao);o.visible=false;o.userData.anim=true;cao.userData.sq=i;
+      const c=cenaBoneco(cao,step[0],i,m,encontro?.ataque??v,limpa);T3.duration=ms=c.ms;if(m.cap){hit=c.hit;golpe=c.rumo;seg=c.dur}c.poe(0);tweens.push({dur:ms,fn:c.poe,done:c.fim});depois.push(fim=>promocao(cao,o,fim));T3.duration+=DURA*1000;return;
+    }
     if(m.promo){const dog=makePiece(m.piece);dog.getObjectByName('time').removeFromParent();o.add(dog);o.children[0].visible=false;tweens.push({dur:ms,fn:k=>{dog.visible=k<.5;o.children[0].visible=k>=.5},done:()=>o.remove(dog)})}
     // peças com ossos têm cena própria; no competitivo e com movimento reduzido só deslizam
     if(atores.get(o)&&!m.promo&&!Clay.reduce&&Clay.mode!=='competitive'){
-      const c=(atores.get(o).f.anda?cenaMoto:cenaBoneco)(o,step[0],i,m,v,limpa,st.bd);ms=c.ms/(preview?Clay.speed:1);T3.duration=m.castle&&dois++?Math.max(T3.duration,ms):ms;if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo;seg=c.dur}
+      const moto=atores.get(o).f.anda,c=(moto?cenaMoto:cenaBoneco)(o,step[0],i,m,encontro?.ataque??v,limpa,moto&&st.bd);ms=c.ms/(preview?Clay.speed:1);T3.duration=m.castle&&dois++?Math.max(T3.duration,ms):ms;if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo;seg=c.dur}
       c.poe(0);tweens.push({dur:ms,fn:c.poe,done:c.fim});
     }else moveActor(o,step[0],i,m,v,ms,limpa);
   }
 });
 if(m){
+  if(import.meta.env?.DEV)T3.info={hit,seg};
   if(Clay.mode==='cinematic'&&Clay.cine&&!Clay.reduce)tweens.push({dur:ms,fn:t=>zoom=lado?0:.64*wave(t),done:()=>zoom=0});
   if(m.cap){
     const victim=makePiece(m.cap),p=sqPos(m.ep?m.to+(m.piece[0]==='w'?8:-8):m.to);
     pieceLayer.add(victim);victim.position.copy(p);victim.userData.anim=true;
     // duplas com cena própria: a peça capturada sai para o lado de quem chegou
-    const sinal=v===1?-1:1,lateral=golpe&&new THREE.Vector3(-golpe.z*sinal,0,golpe.x*sinal),de=m.piece[1],k=m.cap[1],dupla=de+k;
+    // sai para um lado; se nele há outra peça e o oposto está livre, sai pelo oposto
+    const ocupada=e=>{const x=Math.round(p.x-golpe.z*e+3.5),y=Math.round(p.z+golpe.x*e+3.5);return x>=0&&x<8&&y>=0&&y<8&&!!st.bd[y*8+x]},quer=v===(encontro?2:1)?-1:1,sinal=golpe&&ocupada(quer)&&!ocupada(-quer)?-quer:quer,lateral=golpe&&new THREE.Vector3(-golpe.z*sinal,0,golpe.x*sinal),de=m.piece[1],k=m.cap[1],dupla=de+k;
     // cada peça capturada sai do seu jeito, para o lado de quem chegou; algumas duplas têm cena só delas
     if(golpe&&atores.get(victim)&&Clay.fx){
-      const a=atores.get(victim),y=victim.userData.yaw,quem=()=>foco||p,mimo=dupla==='np'||dupla==='kp'&&v===2;
-      const sai=mimo?ganhaPetisco(victim,p,lateral,quem,de==='k'?castanha():petisco()):k==='n'?perdeEquilibrio(victim,p,lateral):k==='b'?vasoRola(a,y,SCALE,lateral,golpe):k==='r'?filtroGira(a,y,SCALE,lateral,golpe):foge(a,y,SCALE,lateral);
-      const antes=mimo||k==='n'?null:espera(a,y,m.to,p,quem),adianta=mimo?.28:0,lista=mimo?[]:restos(k,hit*seg,acaso,sinal),chuva=lista.length?particulas(lista,p,Math.atan2(golpe.x,golpe.z)):null;if(chuva)fx.add(chuva.grupo);
-      let gritou=false;tweens.push({dur:ms,fn:t=>{const w=(t-hit)*seg;if(antes&&w<-.03)antes(w);else sai(w+adianta);chuva?.anda(t*seg);if(!gritou&&w>=0&&t<1){gritou=true;const q={p:'late',n:'tomba',b:'terra',r:'agua',q:'pulo'}[k];if(q)som(q);if(k==='r')som('tampa')}},done:()=>{chuva?.fim();solta(victim);pieceLayer.remove(victim)}});
+      const a=atores.get(victim),y=victim.userData.yaw,quem=()=>foco||p,presente=encontro?.petisco?.()||(encontro?.castanha?castanha():dupla==='np'?petisco():null);
+      const ctx=encontro?.cena&&prepara({a,yaw:y,S:SCALE,p,golpe,lado:lateral,quem,i:m.to,poe:x=>{x.traverse(q=>{q.raycast=()=>{}});fx.add(x);return x}}),proprio=ctx&&encontro.cena(ctx);
+      const sai=proprio||(presente?ganhaPetisco(victim,p,lateral,quem,presente):k==='n'?perdeEquilibrio(victim,p,lateral):k==='b'?vasoRola(a,y,SCALE,lateral,golpe):k==='r'?filtroGira(a,y,SCALE,lateral,golpe):foge(a,y,SCALE,lateral));
+      const antes=proprio||presente||k==='n'?null:espera(a,y,m.to,p,quem),adianta=presente?.28:0,lista=proprio?partesDaDupla(encontro,hit*seg,acaso,sinal):presente?[]:restos(k,hit*seg,acaso,sinal),chuva=lista.length?particulas(lista,p,Math.atan2(golpe.x,golpe.z)):null;if(chuva)fx.add(chuva.grupo);
+      const sons=(encontro?.sons||[[0,{p:'late',n:'tomba',b:'terra',r:'agua',q:'pulo'}[k]],...(k==='r'?[[0,'tampa']]:[])]).slice().sort((a,b)=>a[0]-b[0]);let n=0;
+      tweens.push({dur:ms,fn:t=>{const w=(t-hit)*seg;if(antes&&w<-.03)antes(w);else sai(w+adianta);chuva?.anda(t*seg);while(n<sons.length&&w>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}},done:()=>{chuva?.fim();solta(victim);pieceLayer.remove(victim)}});
     }
     else tweens.push({dur:ms,fn:t=>{
       const e=ease(sat((t-(Clay.reduce?.08:hit))/(Clay.reduce?.34:some))),k=m.cap[1],sign=v===1?-1:1;
@@ -582,6 +632,8 @@ if(m){
     },done:()=>{solta(victim);pieceLayer.remove(victim)}});
     if(atores.get(victim)?.b.coroa&&!Clay.reduce&&Clay.fx)coroaCai(atores.get(victim).b.coroa,victim,p,v===1?-1:1,ms,hit);
   }
+  const xeque=rica&&inCheck(st)&&legalMoves(st).length&&st.bd.indexOf(st.turn+'k');
+  if(xeque>=0&&xeque!==false&&pieceObjs.get(m.to)){const c=ameaca(pieceObjs.get(m.to),m.to,xeque);depois.push(c.anda);T3.duration+=c.ms}
   if(!Clay.reduce&&m.piece[1]!=='n'&&!proto[m.piece]?.userData.boneco)tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
 }
 if(preview)hlLayer.clear();else T3.renderHL()

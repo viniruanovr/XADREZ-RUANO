@@ -72,6 +72,18 @@ const CENAS = {
   pousa(t) { nota(t, 'triangle', [120, 58], .13, .16); nota(t, 'ruido', 1, .06, .05, { f: [900, 200] }); }, golpe(t) { nota(t, 'square', [230, 90], .09, .06, { f: 900 }); nota(t, 'ruido', 1, .07, .10, { f: [2400, 400] }); },
   coroa(t) { sino(t, 1870, .16, .035); sino(t + .06, 2240, .20, .035); },
   ruge(t) { nota(t, 'sawtooth', [135, 74], .55, .20, { f: [900, 320], q: 1.5, treme: [31, .45], sobe: .07, segura: .5 }); nota(t, 'ruido', 1, .5, .07, { t: 'bandpass', f: [700, 350], q: 1, treme: [31, .4], sobe: .08 }); },
+  // promoção: três notas subindo e uma que fica
+  medalha(t) { [523, 659, 784].forEach((f, i) => nota(t + i * .09, 'triangle', [f, f], .11, .16)); nota(t + .27, 'triangle', [1046, 1046], .42, .18); nota(t + .27, 'sine', [1318, 1318], .42, .08); },
+  // encontros das duplas
+  rosna(t) { nota(t, 'sawtooth', [118, 96], .26, .12, { f: [700, 420], q: 2, treme: [38, .5], sobe: .04, segura: .6 }); },
+  fino(t) { nota(t, 'sawtooth', [720, 470], .08, .11, { t: 'bandpass', f: [1700, 1000], q: 1.4 }); nota(t + .11, 'sawtooth', [760, 480], .08, .11, { t: 'bandpass', f: [1700, 1000], q: 1.4 }); },
+  mia(t) { nota(t, 'sawtooth', [520, 880], .12, .08, { t: 'bandpass', f: [900, 2100], q: 2.2, sobe: .03 }); nota(t + .11, 'sawtooth', [880, 430], .26, .08, { t: 'bandpass', f: [2100, 800], q: 2.2, sobe: .01, segura: .3 }); },
+  estica(t) { nota(t, 'triangle', [180, 720], .10, .10); nota(t + .10, 'triangle', [900, 240], .12, .07); },
+  papelao(t) { nota(t, 'ruido', 1, .11, .16, { f: [1100, 260], q: 1.2 }); nota(t, 'triangle', [150, 90], .10, .12); nota(t + .07, 'ruido', 1, .06, .08, { f: [1500, 500] }); },
+  fita(t) { nota(t, 'ruido', 1, .24, .10, { t: 'bandpass', f: [1400, 3600], q: 2.5, sobe: .02, segura: .8, treme: [55, .4] }); },
+  abre(t) { nota(t, 'ruido', 1, .10, .20, { f: [420, 1500], q: 1, sobe: .01 }); nota(t + .06, 'triangle', [120, 70], .16, .14); },
+  inspira(t) { nota(t, 'ruido', 1, .20, .07, { t: 'bandpass', f: [1500, 3200], q: 2, sobe: .16 }); },
+  atchim(t) { nota(t, 'ruido', 1, .24, .24, { t: 'bandpass', f: [3200, 900], q: .9, sobe: .004 }); nota(t, 'sawtooth', [420, 190], .16, .09, { t: 'bandpass', f: [1500, 700], q: 1.3 }); },
   // filtro de barro
   pinga(t) { nota(t, 'sine', [620, 1500], .07, .09); nota(t + .07, 'sine', [900, 1900], .05, .03); }, bolha(t) { for (let i = 0; i < 4; i++) nota(t + i * .055, 'sine', [300 + 90 * (i % 3), 760 + 120 * (i % 2)], .06, .06); },
   agua(t) { nota(t, 'ruido', 1, .50, .11, { t: 'bandpass', f: [600, 1700], q: .8, sobe: .06, segura: .4 }); for (let i = 0; i < 6; i++) nota(t + .04 + i * .07, 'sine', [420 + 130 * (i * 2 % 5), 980 + 90 * (i % 3)], .05, .03); },
