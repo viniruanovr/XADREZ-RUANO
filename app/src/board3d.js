@@ -24,9 +24,14 @@ function makePiece(code) {
     const wrap = new THREE.Group(); wrap.add(g);
     // disco na cor do time: identifica o lado mesmo com a câmera de cima
     if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; wrap.add(disc); } wrap.userData.code = code;
+    // como num tabuleiro de verdade: cada time de frente para o adversário
+    wrap.userData.yaw = code[0] === 'w' ? Math.PI : 0;
     proto[code] = wrap;
   }
-  return proto[code].clone();
+  const o = proto[code].clone();
+  // o giro entra depois do clone: copiar meia-volta pelo quaternion troca y por x e z
+  o.children[0].rotation.set(0, o.userData.yaw, 0, 'YXZ');
+  return o;
 }
 
 // retratos das 12 peças para os painéis, tirados dos próprios modelos
@@ -40,7 +45,7 @@ function makePortraits() {
   const sun = new THREE.DirectionalLight('#FFF1D6', 2.2); sun.position.set(2, 4, 5); s.add(sun);
   const k = new THREE.PerspectiveCamera(24, 1, .1, 30);
   for (const code of ['w', 'b'].flatMap(t => [...'pnbrqk'].map(p => t + p))) {
-    const o = makePiece(code); o.remove(o.getObjectByName('time')); if (code[1] === 'n') o.rotation.y = .75;
+    const o = makePiece(code); o.remove(o.getObjectByName('time')); o.children[0].rotation.y = code[1] === 'n' ? .75 : 0;
     s.add(o); o.updateMatrixWorld(true); box.setFromObject(o); box.getCenter(c); box.getSize(z);
     const d = Math.max(z.x, z.y) * 2.75; k.position.set(c.x + d * .12, c.y + d * .16, c.z + d); k.lookAt(c);
     r.render(s, k); portraits[code] = r.domElement.toDataURL('image/png'); s.remove(o);
@@ -160,8 +165,8 @@ function loop(t) {
     tw.fn(k < 1 ? k : 1);
     if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
   }
-  // peça selecionada flutua
-  pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z) + (o.userData.yaw || 0); });
+  // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
+  pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
   idle(t);
   renderer.render(scene,camera);
 }
@@ -264,7 +269,7 @@ tweens.push({dur:ms,fn(t){
     if(bike){
       let h=path.getTangentAt(e);
       o.userData.riding=true;
-      let neutral=Math.atan2(camera.position.x-o.position.x,camera.position.z-o.position.z)+(o.userData.yaw||0);
+      let neutral=o.userData.yaw;
       let diff=Math.atan2(h.x,h.z)-neutral;
       g.rotation.y=neutral+Math.atan2(Math.sin(diff),Math.cos(diff))*ease(sat(t/.25))*ease(sat((1-t)/.2));
       o.rotation.z=.34*wave((e-.48)/.32);
@@ -305,7 +310,7 @@ if(m)lastVariant[id]=v;
 const ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,cinematic:m.cap?2850:2150}[Clay.mode])/(preview?Clay.speed:1);
 st.bd.forEach((p,i)=>{
   if(!p)return;
-  const o=makePiece(p);o.userData.sq=i;if(p[1]==='n')o.userData.yaw=p[0]==='w'?-1.1:1.1;
+  const o=makePiece(p);o.userData.sq=i;
   o.position.copy(sqPos(i));pieceLayer.add(o);pieceObjs.set(i,o);
   const step=anim?.find(pair=>pair[1]===i);
   if(step){
@@ -372,6 +377,7 @@ T3.setSide = function (black) {
 T3.spin = () => { cam.tTheta += Math.PI; };
 T3.cam = cam;
 T3.PHI = PHI;
+if (import.meta.env?.DEV) T3.yawOf = i => +pieceObjs.get(i).children[0].rotation.y.toFixed(3);
 T3.screenOf = (i, h = 0) => { camera.updateMatrixWorld(); const p = sqPos(i); p.y += h; p.project(camera); const rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
 
 // ---------- ponteiro: clique escolhe, arrastar gira, roda aproxima ----------
