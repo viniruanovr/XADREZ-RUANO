@@ -84,7 +84,7 @@ function doMove(m, fromCpu) {
   if(Clay.haptic)navigator.vibrate?.(20);render(anim); S.pauseUntil=performance.now()+T3.duration;
   save();
   if (G.mode === 'online') sendState();
-  if (G.over) setTimeout(showEnd, T3.duration+50);
+  if (G.over) setTimeout(showEnd, T3.duration + (G.over.win && !Clay.reduce ? 2300 : 50)); // dá tempo de ver a coroa rolar
   else maybeCpu();
 }
 
@@ -292,7 +292,7 @@ function applyRemote(list) {
     const last = G.moves[G.moves.length - 1];
     sfx(G.over ? 'end' : inCheck(cur()) ? 'check' : last.cap ? 'cap' : 'move');
   }
-  if (G.over) setTimeout(showEnd, T3.duration+50);
+  if (G.over) setTimeout(showEnd, T3.duration + (G.over.win && !Clay.reduce ? 2300 : 50)); // dá tempo de ver a coroa rolar
 }
 function wire(c) {
   c.on('data', d => { if (d && d.t === 'full') applyRemote(d.mv); });

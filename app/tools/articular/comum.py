@@ -80,7 +80,7 @@ def pesos(m, juntas, exp=3, folga=.012):
     for _ in range(6): W = .5 * W + .5 * (A @ W.T / g[:, None]).T
     return W.T
 
-def assar(partes, nuvem, saida, nome, cor, verde, R=1024):
+def assar(partes, nuvem, saida, nome, cor, verde, R=1024, relevo=True):
     """partes: [(id, trimesh)]. cor(id,pos,rgb,longe,normal)->rgb; verde(id,pos,rgb)->mascara. Devolve por parte vertices, faces, normais, uv, indice original"""
     P, N, C = nuvem; tree = cKDTree(P); at = xatlas.Atlas(); ln = []
     for _, m in partes: at.add_mesh(np.asarray(m.vertices, np.float32), np.asarray(m.faces, np.uint32), np.asarray(m.vertex_normals, np.float32))
@@ -89,7 +89,7 @@ def assar(partes, nuvem, saida, nome, cor, verde, R=1024):
     for k, (pid, m) in enumerate(partes):
         vm, idx, uvs = at[k]; V = np.asarray(m.vertices)[vm]; mn = np.asarray(m.vertex_normals)[vm]
         d, near = tree.query(V, k=8, workers=-1); cn = N[near].mean(1); cn /= np.linalg.norm(cn, axis=1, keepdims=True) + 1e-9
-        tampa = (d[:, 0] > .004) | ((cn * mn).sum(1) < .35); VN = np.where(tampa[:, None], mn, cn)
+        tampa = (d[:, 0] > .004) | ((cn * mn).sum(1) < .35); VN = np.where(tampa[:, None], mn, cn) if relevo else mn
         T = uvs * R; pos = []; ij = []; nn = []; tt = []; bb = []
         for f in idx:
             t = T[f]; x0, y0 = np.floor(t.min(0)).astype(int); x1, y1 = np.ceil(t.max(0)).astype(int)
@@ -108,6 +108,7 @@ def assar(partes, nuvem, saida, nome, cor, verde, R=1024):
         pos, ij, nn, tt, bb = map(np.concatenate, (pos, ij, nn, tt, bb))
         d, near = tree.query(pos, k=4, workers=-1); col = C[near].mean(1).astype(float); hn = N[near].mean(1); hn /= np.linalg.norm(hn, axis=1, keepdims=True) + 1e-9
         longe = d[:, 0] > .003; hn0 = hn.copy(); torto = longe | ((hn * nn).sum(1) < .3); hn[torto] = nn[torto]
+        if not relevo: hn = nn
         col = cor(pid, pos, col, longe | ((hn0 * nn).sum(1) < .1), nn); gm = verde(pid, pos, col)[:, None]
         esc = np.maximum(np.linalg.norm(tt, axis=1), np.linalg.norm(bb, axis=1))[:, None] + 1e-12; tt /= esc; bb /= esc
         # resolve hn = a*T + b*B + c*N
@@ -137,3 +138,22 @@ class Glb:
     def grava(s, f):
         s.b += b'\0' * (-len(s.b) % 4); s.j['buffers'][0] = dict(byteLength=len(s.b)); t = json.dumps(s.j, separators=(',', ':')).encode(); t += b' ' * (-len(t) % 4)
         open(f, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(t) + len(s.b)) + struct.pack('<II', len(t), 0x4E4F534A) + t + struct.pack('<II', len(s.b), 0x004E4942) + s.b)
+
+def rigido(saida, arquivo, nome, ossos, r, ids_partes, dono, pesos_de=None):
+    """grava base solta + uma malha com ossos; cada parte segue um osso so (dono) ou usa pesos_de[parte] = matriz de pesos"""
+    nomes = [o[0] for o in ossos]; g = Glb(); base = {n: np.array(p, float) for n, _, p in ossos}; ids = {}
+    raiz = g.no(name=arquivo, children=[]); g.j['scenes'][0]['nodes'] = [raiz]; filhos = g.j['nodes'][raiz]['children']
+    V, F, NN, UV, _ = r[0]; filhos.append(g.no(name='tronco', mesh=g.mesh(V, F, NN, UV)))
+    for n, pai, p in ossos:
+        ids[n] = g.no(name=n, translation=(base[n] - (base[pai] if pai else 0)).tolist())
+        if pai: g.j['nodes'][ids[pai]].setdefault('children', []).append(ids[n])
+    filhos.append(ids[nomes[0]]); W = []
+    for (v, _, _, _, vm), p in zip(r[1:], ids_partes[1:]):
+        if pesos_de and p in pesos_de: W.append(pesos_de[p][vm])
+        else: w = np.zeros((len(v), len(nomes))); w[:, nomes.index(dono[p])] = 1; W.append(w)
+    w = np.concatenate(W); j = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, j, 1); ww /= ww.sum(1, keepdims=True); j[ww == 0] = 0
+    off = np.cumsum([0] + [len(q[0]) for q in r[1:]]); junta = lambda k: np.concatenate([q[k] for q in r[1:]])
+    ibm = np.tile(np.eye(4, dtype=np.float32), (len(ossos), 1, 1)); ibm[:, 3, :3] = [-base[n] for n in nomes]
+    g.j['skins'] = [dict(joints=[ids[n] for n in nomes], skeleton=ids[nomes[0]], inverseBindMatrices=g.acc(ibm.reshape(-1, 16), 'MAT4', 5126))]
+    filhos.append(g.no(name=nome, skin=0, mesh=g.mesh(junta(0), np.concatenate([q[1] + off[k] for k, q in enumerate(r[1:])]), junta(2), junta(3), j, ww)))
+    return g, ids, base

@@ -52,3 +52,5 @@ export function farol() {
 export function petisco() {
   const g = new THREE.Group(), c = '#fff0d2'; g.add(bloco(c, 0, 0, 0, .19, .055, .055)); for (const x of [-.10, .10]) for (const y of [-.032, .032]) g.add(ball(.045, c, x, y, 0)); return g;
 }
+// castanha que a arara joga para o caramelo
+export function castanha() { const g = new THREE.Group(), a = ball(.075, '#8a4f24', 0, 0, 0), b = ball(.05, '#c99a63', 0, .045, 0); a.scale.y *= .8; b.scale.y *= .5; g.add(a, b); return g; }

@@ -9,6 +9,6 @@ const D='/skins/brazilian-core/',T=n=>new THREE.TextureLoader().loadAsync(D+n),m
 const g=(await new GLTFLoader().loadAsync(D+f+'.glb')).scene;g.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});o.frustumCulled=false}});s.add(g);
 let b,M;if(q.get('m')){const [a,n]=q.get('m').split(':');M=(await import('/src/'+a))[n];b=new Boneco(g,M)}
 const cam=new THREE.PerspectiveCamera(22,1,.01,100);let i=0;
-for(const p of P){if(b)b.aplica(M.pose(p));for(const [a,e] of K){cam.position.set(Math.sin(a)*R*Math.cos(e),yc+Math.sin(e)*R,zc+Math.cos(a)*R*Math.cos(e));cam.lookAt(0,yc,zc);const x=i%C*S,y=(L-1-(i/C|0))*S;r.setViewport(x,y,S,S);r.setScissor(x,y,S,S);r.render(s,cam);i++}}
+for(const p of P){if(b)b.aplica(Array.isArray(p)?p:M.pose(p));for(const [a,e] of K){cam.position.set(Math.sin(a)*R*Math.cos(e),yc+Math.sin(e)*R,zc+Math.cos(a)*R*Math.cos(e));cam.lookAt(0,yc,zc);const x=i%C*S,y=(L-1-(i/C|0))*S;r.setViewport(x,y,S,S);r.setScissor(x,y,S,S);r.render(s,cam);i++}}
 window.ok=1;window.info='';
 </script></body>

@@ -1,0 +1,14 @@
+<!-- npm run dev e abrir /tools/articular/parada.html?f=rainha&m=onca.js:ONCA:paradaOnca : a peça parada ao longo do tempo.
+ t = lista [início, fim, quantos] em segundos; est = calma|escolhida|venceu|perdeu|late; o = giro do olhar; i = número da casa; a = [giro, altura]; y, r = mira e distância -->
+<body style="margin:0"><script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import {Boneco} from '/src/boneco.js';
+const q=new URLSearchParams(location.search),f=q.get('f'),S=+(q.get('s')||300),[t0,t1,N]=JSON.parse(q.get('t')||'[0,17,24]'),[ga,al]=JSON.parse(q.get('a')||'[0.6,0.25]'),C=+(q.get('c')||6),L=Math.ceil(N/C),yc=+(q.get('y')||.55),R=+(q.get('r')||3.4);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(C*S,L*S);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color('#e9e2d2');s.add(new THREE.HemisphereLight('#fff','#987',2.6));const d=new THREE.DirectionalLight('#fff',2.4);d.position.set(3,5,4);s.add(d);
+const D='/skins/brazilian-core/',T=n=>new THREE.TextureLoader().loadAsync(D+n),map=await T(f+'.webp'),nm=await T(f+'-n.webp');map.flipY=nm.flipY=false;map.colorSpace='srgb';
+const g=(await new GLTFLoader().loadAsync(D+f+'.glb')).scene;g.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});o.frustumCulled=false}});s.add(g);
+const [arq,molde,fn]=q.get('m').split(':'),M=await import('/src/'+arq),b=new Boneco(g,M[molde]),e={},r_=(await import('/src/rosto.js')).rosto(q.get('rosto'),b.osso),est=q.get('est')||'calma',olhar=q.has('o')?+q.get('o'):null,casa=+(q.get('i')||0);
+const cam=new THREE.PerspectiveCamera(22,1,.01,100);cam.position.set(Math.sin(ga)*R*Math.cos(al),yc+Math.sin(al)*R,Math.cos(ga)*R*Math.cos(al));cam.lookAt(0,yc,0);
+let t=Math.max(0,t0-1.5);for(let i=0;i<N;i++){const alvo=t0+(t1-t0)*i/Math.max(1,N-1);while(t<=alvo){b.aplica(M[fn](e,t*1000,1/60,casa,olhar,est));t+=1/60}r_?.(e);const x=i%C*S,y=(L-1-(i/C|0))*S;r.setViewport(x,y,S,S);r.setScissor(x,y,S,S);r.render(s,cam)}
+window.ok=1;window.info='';
+</script></body>

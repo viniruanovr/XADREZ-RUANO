@@ -3,17 +3,19 @@
 import * as THREE from 'three';
 
 const RAD = Math.PI / 180, Q = () => new THREE.Quaternion(), E = new THREE.Euler();
-const quat = (x, y, z, out) => out.setFromEuler(E.set(x * RAD, y * RAD, z * RAD, 'YXZ'));
+const quat = (x, y, z, out, ordem = 'YXZ') => out.setFromEuler(E.set(x * RAD, y * RAD, z * RAD, ordem));
 
-// ficha: { ossos: { nome: pai }, rabo: [nomes], ponta: [x,y,z] }
+// ficha: { ossos: { nome: pai }, rabo: [nomes], ponta: [x,y,z], soltas: [ossos que também saem do lugar],
+//          crescem: [ossos que mudam de tamanho], ordem: { osso: ordem dos giros, se não for YXZ } }
 export class Molde {
   constructor(ficha) {
     this.ossos = Object.keys(ficha.ossos).filter(n => !ficha.rabo.includes(n));
     this.pai = ficha.ossos; this.rabo = ficha.rabo; this.ponta = ficha.ponta; this.repouso = ficha.repouso;
-    this.n = 3 + this.ossos.length * 3 + this.rabo.length * 2;
-    this.i = {}; this.ossos.forEach((n, k) => this.i[n] = 3 + k * 3); this.rabo.forEach((n, k) => this.i[n] = 3 + this.ossos.length * 3 + k * 2);
+    this.soltas = ficha.soltas || []; this.crescem = ficha.crescem || []; this.ordem = ficha.ordem || {};
+    const fixo = 3 + this.ossos.length * 3 + this.rabo.length * 2, tam = fixo + this.soltas.length * 3; this.n = tam + this.crescem.length;
+    this.i = {}; this.ossos.forEach((n, k) => this.i[n] = 3 + k * 3); this.rabo.forEach((n, k) => this.i[n] = 3 + this.ossos.length * 3 + k * 2); this.soltas.forEach((n, k) => this.i[n + '@'] = fixo + k * 3); this.crescem.forEach((n, k) => this.i[n + '*'] = tam + k);
   }
-  // descrição legível -> vetor: { raiz:[x,y,z], quadril:20 ou [x,y,z], rabo:[[giro,altura],...] }
+  // descrição legível -> vetor: { raiz:[x,y,z], quadril:20 ou [x,y,z], 'tampa@':[x,y,z] fora do lugar, 'asa*':tamanho, rabo:[[giro,altura],...] }
   pose(d = {}) {
     const v = new Float32Array(this.n);
     if (d.raiz) v.set(d.raiz, 0);
@@ -24,6 +26,8 @@ export class Molde {
       else v.set(p, k);
     }
     this.rabo.forEach((n, k) => v.set(d.rabo ? d.rabo[Math.min(k, d.rabo.length - 1)] : this.repouso[k], this.i[n]));
+    for (const n of this.soltas) if (d[n + '@']) v.set(d[n + '@'], this.i[n + '@']);
+    for (const n of this.crescem) v[this.i[n + '*']] = d[n + '*'] ?? 1;
     return v;
   }
 }
@@ -67,7 +71,8 @@ export function fio(p) {
 // coroa solta: segue o movimento real da cabeça, sobe um pouco quando ela desce rápido e quica na volta.
 // passa a cena inteira antes de tocar, para o resultado não depender da velocidade do aparelho.
 // poe(t) põe a cena no instante t e diz em que cabeça a coroa está: { cabeca, base }
-export function ensaiaCoroa(coroa, poe, dur, escala) {
+export function ensaiaCoroa(coroa, poe, dur, escala, eixo) {
+  const EIXO = eixo ? new THREE.Vector3(...eixo) : TOPO;
   const N = Math.ceil(dur * 90) + 1, dt = dur / (N - 1), p = [], ax = [], z = new THREE.Vector3();
   for (let i = 0; i < N; i++) { const { cabeca, base } = poe(i * dt); cabeca.updateWorldMatrix(true, false); p.push(base.clone().applyMatrix4(cabeca.matrixWorld)); ax.push(z.setFromMatrixColumn(cabeca.matrixWorld, 2).clone().normalize()); }
   // tira o tremor da amostragem antes de derivar
@@ -87,7 +92,7 @@ export function ensaiaCoroa(coroa, poe, dur, escala) {
     coroa.position.copy(base).addScaledVector(EIXO, (h[i] + (h[i + 1] - h[i]) * u) * fim); coroa.rotation.set((g[i] + (g[i + 1] - g[i]) * u) * fim, 0, 0);
   };
 }
-const EIXO = new THREE.Vector3(0, .936, -.351);
+const TOPO = new THREE.Vector3(0, .936, -.351);
 
 export class Boneco {
   constructor(cena, molde) {
@@ -96,7 +101,7 @@ export class Boneco {
     this.raiz = this.osso[molde.ossos[0]]; this.base.copy(this.raiz.position);
     for (const n in molde.pai) this.abs[n] = Q();
     if (this.coroa) this.coroaBase = this.coroa.position.clone();
-    this.v = molde.pose(); this.tq = Q(); this.qq = Q();
+    this.v = molde.pose(); this.tq = Q(); this.qq = Q(); this.lugar = molde.soltas.map(n => this.osso[n].position.clone());
     // direção de cada trecho do rabo na escultura
     this.rep = molde.rabo.map((n, k) => {
       const d = (k < molde.rabo.length - 1 ? this.osso[molde.rabo[k + 1]].position.clone() : new THREE.Vector3(...molde.ponta)).normalize();
@@ -107,9 +112,11 @@ export class Boneco {
   aplica(v) {
     const m = this.molde; this.raiz.position.set(this.base.x + v[0], this.base.y + v[1], this.base.z + v[2]);
     for (const n of m.ossos) {
-      const k = m.i[n], a = quat(v[k], v[k + 1], v[k + 2], this.abs[n]), p = m.pai[n];
+      const k = m.i[n], a = quat(v[k], v[k + 1], v[k + 2], this.abs[n], m.ordem[n]), p = m.pai[n];
       p ? this.osso[n].quaternion.copy(this.tq.copy(this.abs[p]).invert().multiply(a)) : this.osso[n].quaternion.copy(a);
     }
+    m.soltas.forEach((n, k) => { const i = m.i[n + '@'], p = this.lugar[k]; this.osso[n].position.set(p.x + v[i], p.y + v[i + 1], p.z + v[i + 2]); });
+    for (const n of m.crescem) this.osso[n].scale.setScalar(Math.max(.001, v[m.i[n + '*']]));
     m.rabo.forEach((n, k) => {
       const i = m.i[n], a = quat(-v[i + 1], v[i], 0, this.abs[n]).multiply(this.inv[k]);
       this.osso[n].quaternion.copy(this.tq.copy(this.abs[m.pai[n]]).invert().multiply(a));
