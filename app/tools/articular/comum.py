@@ -52,6 +52,21 @@ def malha(M, alvo):
     v, f = fast_simplification.simplify(np.asarray(m.vertices, np.float32), np.asarray(m.faces), target_count=alvo, agg=3)
     return trimesh.Trimesh(v, f, process=True)
 
+def alisa(M, onde, passo=.007, voltas=220):
+    """refaz a malha em triangulos pequenos e alisa so a regiao marcada (onde(X) -> 0 a 1), para apagar o degrau de um corte"""
+    q = M.refine_to_length(passo).to_mesh(); m = trimesh.Trimesh(np.asarray(q.vert_properties)[:, :3], np.asarray(q.tri_verts).astype(np.int64), process=True)
+    V = np.asarray(m.vertices).copy(); k = onde(V)[:, None]; e = m.edges_unique; A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(len(V),) * 2).tocsr(); g = np.asarray(A.sum(1))
+    for _ in range(voltas): V += k * .6 * (A @ V / g - V)
+    return trimesh.Trimesh(V, m.faces, process=False)
+
+def reduz(m, alvo, agg=3):
+    v, f = fast_simplification.simplify(np.asarray(m.vertices, np.float32), np.asarray(m.faces), target_count=alvo, agg=agg); return trimesh.Trimesh(v, f, process=True)
+
+def base_redonda(P, ymax, alturas, topo, n=72):
+    """base torneada de novo, com o perfil medido na escultura: alturas de baixo para cima e o topo como [(raio, y)]"""
+    r = np.hypot(P[:, 0], P[:, 2]); per = [(0, 0)] + [(float(np.percentile(r[(abs(P[:, 1] - y) < .004)], 96)), y) for y in alturas if y < ymax] + topo[::-1]
+    return mf.CrossSection([np.array([(a, b) for a, b in per], float)]).revolve(n).rotate([-90, 0, 0])
+
 def pesos(m, juntas, exp=3, folga=.012):
     """distancia pela superficie ate a semente de cada osso; ate 4 ossos por vertice"""
     P = np.asarray(m.vertices); e = m.edges_unique; w = np.linalg.norm(P[e[:, 0]] - P[e[:, 1]], axis=1) + 1e-6

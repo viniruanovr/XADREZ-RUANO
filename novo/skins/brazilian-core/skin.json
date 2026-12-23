@@ -1,9 +1,9 @@
 {
   "nome": "Brazilian Core",
   "pecas": {
-    "p": { "arquivo": "peao", "altura": 1.04 },
+    "p": { "arquivo": "peao", "altura": 1.04, "boneco": "caramelo", "corrida": "peao-corre" },
     "r": { "arquivo": "torre", "altura": 1.12 },
-    "n": { "arquivo": "cavalo", "altura": 1.14 },
+    "n": { "arquivo": "cavalo", "altura": 1.14, "boneco": "motoboy" },
     "b": { "arquivo": "bispo", "altura": 1.27 },
     "q": { "arquivo": "rainha", "altura": 1.4, "boneco": "onca", "corrida": "corrida" },
     "k": { "arquivo": "rei", "altura": 1.55 }

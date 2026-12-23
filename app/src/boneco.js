@@ -53,6 +53,17 @@ export function trilho(p) {
   };
 }
 
+// curva que passa por [tempo, valor, velocidade]; sem velocidade, chega suave
+export function fio(p) {
+  p = p.slice().sort((a, b) => a[0] - b[0]).filter((q, i, l) => i === l.length - 1 || l[i + 1][0] - q[0] > .004); const n = p.length;
+  const m = p.map((q, i) => { if (q[2] !== undefined) return q[2]; if (!i || i === n - 1) return 0; const a = (q[1] - p[i - 1][1]) / (q[0] - p[i - 1][0]), b = (p[i + 1][1] - q[1]) / (p[i + 1][0] - q[0]); return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+  return t => {
+    if (t <= p[0][0]) return p[0][1]; let i = 0; while (i < n - 1 && t >= p[i + 1][0]) i++; if (i === n - 1) return p[i][1];
+    const h = p[i + 1][0] - p[i][0], u = (t - p[i][0]) / h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p[i][1] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * p[i + 1][1] + (u3 - u2) * h * m[i + 1];
+  };
+}
+
 // coroa solta: segue o movimento real da cabeça, sobe um pouco quando ela desce rápido e quica na volta.
 // passa a cena inteira antes de tocar, para o resultado não depender da velocidade do aparelho.
 // poe(t) põe a cena no instante t e diz em que cabeça a coroa está: { cabeca, base }

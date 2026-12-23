@@ -8,8 +8,21 @@ import { tone } from './sound.js';
 import { clone as clonaBoneco } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Boneco, ensaiaCoroa } from './boneco.js';
 import { ONCA, SENTADA, paradaOnca } from './onca.js';
-import { cenaOnca, porte } from './onca-cena.js';
-import { CORRIDA } from './quadrupede.js';
+import { cenaOnca } from './onca-cena.js';
+import { porte } from './quatro-patas-cena.js';
+import { CARAMELO, SENTADO, paradaCaramelo } from './caramelo.js';
+import { cenaCaramelo } from './caramelo-cena.js';
+import { CORRIDA, CACHORRO } from './quadrupede.js';
+import { MOTOBOY, PARADO, paradaMotoboy } from './motoboy.js';
+import { cenaMotoboy } from './motoboy-cena.js';
+import { estrada, celular, farol, petisco } from './motoboy-enfeites.js';
+
+// peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
+const FICHAS = {
+  onca: { molde: ONCA, corrida: CORRIDA, sentada: SENTADA, parada: paradaOnca, cena: cenaOnca },
+  caramelo: { molde: CARAMELO, corrida: CACHORRO, sentada: SENTADO, parada: paradaCaramelo, cena: cenaCaramelo },
+  motoboy: { molde: MOTOBOY, sentada: PARADO, parada: paradaMotoboy, cena: cenaMotoboy, anda: 'moto' }
+};
 
 export const T3 = { duration: 0, congela: null }; // congela: 0 a 1 para a cena num ponto (testes)
 const SCALE = 1.14;
@@ -29,7 +42,7 @@ function makePiece(code) {
     const wrap = new THREE.Group(); wrap.add(g);
     const boneco = model && model.userData.boneco;
     // disco na cor do time: identifica o lado mesmo com a câmera de cima
-    if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; if (boneco) montaBoneco(g, model, disc, skinCorrida(code)); else wrap.add(disc); } wrap.userData.code = code;
+    if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; if (boneco) montaBoneco(g, model, disc, skinCorrida(code)); else wrap.add(disc); } wrap.userData.code = code; wrap.userData.boneco = boneco;
     // como num tabuleiro de verdade: cada time de frente para o adversário
     wrap.userData.yaw = code[0] === 'w' ? Math.PI : 0;
     proto[code] = wrap;
@@ -38,11 +51,11 @@ function makePiece(code) {
   // o giro entra depois do clone: copiar meia-volta pelo quaternion troca y por x e z
   o.children[0].rotation.set(0, o.userData.yaw, 0, 'YXZ');
   if (o.userData.boneco) {
-    const corpo = o.getObjectByName('corpo'), escultura = corpo.getObjectByName('escultura'), b = new Boneco(escultura, ONCA), corre = corpo.getObjectByName('corredora');
-    atores.set(o, { b, corpo, escultura, corre, c: corre && new Boneco(corre, CORRIDA), ped: o.getObjectByName('pedestal'), alt: corpo.scale.y, mem: {} });
+    const corpo = o.getObjectByName('corpo'), escultura = corpo.getObjectByName('escultura'), f = FICHAS[o.userData.boneco], b = new Boneco(escultura, f.molde), corre = corpo.getObjectByName('corredora');
+    atores.set(o, { f, b, corpo, escultura, corre, c: corre && new Boneco(corre, f.corrida), ped: o.getObjectByName('pedestal'), alt: corpo.scale.y, mem: {} });
     // o toque usa um cilindro simples: a malha com ossos é cara de testar e muda de lugar
     o.traverse(m => { if (m.isMesh && m.name !== 'alvo') m.raycast = () => {}; });
-    b.aplica(SENTADA);
+    b.aplica(f.sentada);
   }
   return o;
 }
@@ -57,7 +70,7 @@ function montaBoneco(g, model, disc, corre) {
   corpo.add(escultura); if (corre) { corre.visible = false; corpo.add(corre); }
   tronco.scale.setScalar(e); ped.add(tronco); disc.scale.divideScalar(SCALE); disc.position.divideScalar(SCALE); ped.add(disc);
   const alvo = C(.24, .3, 1.2, '#fff', 0, .6, 0); alvo.name = 'alvo'; alvo.visible = false; ped.add(alvo);
-  g.remove(model); g.add(corpo, ped); g.parent.userData.boneco = T3.boneco = true;
+  g.remove(model); g.add(corpo, ped); g.parent.userData.boneco = model.userData.boneco;
 }
 
 // retratos das 12 peças para os painéis, tirados dos próprios modelos
@@ -246,7 +259,7 @@ pieceObjs.forEach((o,i)=>{
     if(sel)ator.mem.desde??=t;else ator.mem.desde=null;
     let olhar=null;const quem=sel&&t-ator.mem.desde<1500?camera.position:foco;
     if(quem){const y=Math.atan2(quem.x-o.position.x,quem.z-o.position.z)-o.userData.yaw;olhar=Math.max(-68,Math.min(68,Math.atan2(Math.sin(y),Math.cos(y))*180/Math.PI))}
-    ator.b.aplica(paradaOnca(ator.mem,t,dt,i,olhar,est));return;
+    ator.b.aplica(ator.f.parada(ator.mem,t,dt,i,olhar,est==='calma'&&latem&&foco&&foco.distanceTo(o.position)<PERTO?'late':est));return;
   }
   const g=o.children[0],k=o.userData.code[1],sel=!Clay.lab&&i===G.sel;
   const a=Clay.reduce?0:Math.sin(t/460+i*3), phase=(Math.floor(t/3500)+i)%4;
@@ -343,30 +356,12 @@ tweens.push({dur:ms,fn(t){
   if(m.promo)o.scale.setScalar(Math.max(.01,Math.abs(t*2-1)));
 },done(){o.position.copy(b);o.rotation.set(0,0,0);o.scale.setScalar(1);o.userData.anim=false;o.userData.riding=false;done()}});
 }
-// ---------- cena de uma peça com ossos ----------
-function cenaBoneco(o,from,to,m,v,done){
-const {b,corpo,ped,alt,c,corre,escultura}=atores.get(o),g=o.children[0],yaw=o.userData.yaw,A=sqPos(from),B=sqPos(to),L=A.distanceTo(B);
-const casas=Math.max(Math.abs((from&7)-(to&7)),Math.abs((from>>3)-(to>>3))),u=B.clone().sub(A).normalize(),rumo=Math.atan2(u.x,u.z);
-const cine=Clay.mode==='cinematic';
-const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE,cena=cenaOnca(L,casas,v%2,!!m.cap,volta),ritmo=cine?1.3:Math.max(.74,Math.min(.86,2.35/cena.dur));
-const coroa=b.coroa,noAlto={cabeca:coroa.parent,base:b.coroaBase},correndo={cabeca:c.osso.cabeca,base:b.coroaBase.clone().add(new THREE.Vector3(0,-.0835,.010))};
-const local=(x,z,out)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return out.set((x*c-z*s)/SCALE,0,(x*s+z*c)/SCALE)};
-o.position.copy(B);o.userData.anim=true;
-const velho=ped.clone();g.add(velho);const brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;
-const aqui=new THREE.Vector3(),pe=(p,e)=>{p.visible=e>.01;p.position.y=-(1-e)*.36/SCALE;p.scale.y=.6+.4*Math.min(1.1,e)};
-const poe=t=>{
-  const q=cena.quadro(t),d=q.x-L;aqui.set(B.x+u.x*d,.02+q.y*altura,B.z+u.z*d);
-  local(u.x*d,u.z*d,corpo.position);corpo.position.y=q.y*alt;corpo.rotation.y=volta*q.vira+q.giro*Math.PI/180;
-  const a=q.esc,l=1/Math.sqrt(a);corpo.scale.set(alt*l,alt*a,alt*l);
-  if(cena.junto){velho.visible=false;ped.visible=true;ped.position.copy(corpo.position);ped.scale.set(l,a,l)}
-  else{local(-u.x*L,-u.z*L,velho.position);pe(velho,q.sai);pe(ped,brota(q.entra))}
-  escultura.visible=!q.corre;corre.visible=q.corre;(q.corre?c:b).aplica(q.pose);const onde=q.corre?correndo:noAlto;if(coroa.parent!==onde.cabeca)onde.cabeca.add(coroa);return onde;
-};
-const solta=ensaiaCoroa(coroa,poe,cena.dur,altura);
-const ms=cena.dur*ritmo*1000,sopro=[];let ev=0;
+// o que toda cena de peça com ossos usa: sons, poeira e a câmera de lado
+function palco(o,A,B,L,u){
+const sopro=[],aqui=new THREE.Vector3();
 const poeira=(p,n=5,f=1)=>{if(!Clay.fx)return;for(let j=0;j<n;j++){const s=S(.085*f,'#ecd9ad',p.x,.05,p.z,1.15,.6,1.15);s.material=HM('#f3e4c0',.42);s.userData.r=s.scale.clone();s.castShadow=false;fx.add(s);const w=j*2.4+p.x*9;sopro.push({s,x:p.x,z:p.z,a:w,t:-1})}};
-const som=k=>k==='pulo'?tone([150,230],.05,'triangle'):k==='passo'?tone([118],.04,'triangle'):k==='pousa'?(tone([92],.09,'triangle'),setTimeout(()=>tone([1870,2240],.05,'sine'),70)):k==='golpe'?tone([210,120],.05,'square'):0;
-if(Clay.lab?Clay.lado:cine&&Clay.cine){
+const som=k=>k==='pulo'?tone([150,230],.05,'triangle'):k==='passo'?tone([118],.04,'triangle'):k==='pousa'?(tone([92],.09,'triangle'),setTimeout(()=>tone([1870,2240],.05,'sine'),70)):k==='golpe'?tone([210,120],.05,'square'):k==='late'?tone([520,340,210],.032,'sawtooth'):k==='celular'?tone([1319,1047,1319],.045,'sine'):k==='aceita'?tone([784,1175],.07,'sine'):k==='acelera'?tone([70,92,118,150],.06,'sawtooth'):k==='buzina'?tone([424],.13,'square'):k==='tomba'?(tone([190,140,95],.06,'square'),setTimeout(()=>tone([110,84],.07,'triangle'),240)):k==='freia'?tone([980,860,720],.05,'sawtooth'):k==='fareja'?tone([1900,2300],.022,'triangle'):0;
+if(Clay.lab?Clay.lado:Clay.mode==='cinematic'&&Clay.cine){
   // câmera de lado: do lado do caminho que já está mais perto de quem olha
   const meio=A.clone().lerp(B,.5),n=new THREE.Vector3(-u.z,0,u.x);if(n.dot(camera.position.clone().sub(meio))<0)n.negate();
   const r=(3.1+L*.22)*Math.max(1,1/camera.aspect);
@@ -379,18 +374,111 @@ const altoCamera=()=>{
   for(const e of [0,.5,1])for(const c of pieceLayer.children){if(c===o)continue;w.copy(c.position).sub(A).addScaledVector(u,-L*e);const d=w.dot(n);if(d>.45&&d<r&&Math.abs(w.dot(u))<.55)tapa++}
   return .46+Math.min(.5,tapa*.13)
 };
-return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
-  const s=t*cena.dur;solta(s,poe(s).base);foco=aqui;
-  while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
+return {aqui,som,poeira,fim(){if(lado===eu)lado=null;foco=null;latem=false},segue(s,t){
+  foco=aqui;
   for(const p of sopro){if(p.t<0)p.t=s;const e=Math.min(1,(s-p.t)/.32);p.s.position.set(p.x+Math.sin(p.a)*.3*e,.05+.13*e,p.z+Math.cos(p.a)*.3*e);p.s.scale.copy(p.s.userData.r).multiplyScalar(Math.max(.001,Math.sin(Math.PI*Math.min(1,.25+e*.75))))}
   if(import.meta.env?.DEV&&T3.perto&&eu){eu.peso=1;eu.olha.copy(aqui).setY(.5);eu.pos.copy(aqui).add(new THREE.Vector3(Math.abs(u.z)>.5?3.6:1.2,1.3,Math.abs(u.z)>.5?.6:3.4));return}
   if(eu){if(t>0)eu.sobe??=altoCamera();eu.peso=ease(sat(t/.16))*ease(sat((1-t)/.14));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5);eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*(eu.sobe??.46))}
-},fim(){
-  velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
-  escultura.visible=true;corre.visible=false;noAlto.cabeca.add(coroa);coroa.position.copy(b.coroaBase);coroa.rotation.set(0,0,0);b.aplica(SENTADA);atores.get(o).mem.v=null;o.userData.anim=false;if(lado===eu)lado=null;foco=null;done()
 }};
 }
-let foco=null;
+// ---------- cena de uma peça com ossos ----------
+function cenaBoneco(o,from,to,m,v,done){
+const {f,b,corpo,ped,alt,c,corre,escultura}=atores.get(o),g=o.children[0],yaw=o.userData.yaw,A=sqPos(from),B=sqPos(to),L=A.distanceTo(B);
+const casas=Math.max(Math.abs((from&7)-(to&7)),Math.abs((from>>3)-(to>>3))),u=B.clone().sub(A).normalize(),rumo=Math.atan2(u.x,u.z);
+const {aqui,som,poeira,fim,segue}=palco(o,A,B,L,u);
+const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE,cena=f.cena(L,casas,v,m.cap?.[1],volta),ms=duracao(cena.dur);let ev=0;
+const coroa=b.coroa,noAlto=coroa&&{cabeca:coroa.parent,base:b.coroaBase},correndo=coroa&&{cabeca:c.osso.cabeca,base:b.coroaBase.clone().add(new THREE.Vector3(0,-.0835,.010))};
+const local=(x,z,out)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return out.set((x*c-z*s)/SCALE,0,(x*s+z*c)/SCALE)};
+o.position.copy(B);o.userData.anim=true;
+const velho=ped.clone();g.add(velho);const brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;
+const pe=(p,e)=>{p.visible=e>.01;p.position.y=-(1-e)*.36/SCALE;p.scale.y=.6+.4*Math.min(1.1,e)};
+const poe=t=>{
+  const q=cena.quadro(t),d=q.x-L;aqui.set(B.x+u.x*d,.02+q.y*altura,B.z+u.z*d);
+  local(u.x*d,u.z*d,corpo.position);corpo.position.y=q.y*alt;corpo.rotation.y=volta*q.vira+q.giro*Math.PI/180;
+  const a=q.esc,l=1/Math.sqrt(a);corpo.scale.set(alt*l,alt*a,alt*l);
+  if(cena.junto){velho.visible=false;ped.visible=true;ped.position.copy(corpo.position);ped.scale.set(l,a,l)}
+  else{local(-u.x*L,-u.z*L,velho.position);pe(velho,q.sai);pe(ped,brota(q.entra))}
+  escultura.visible=!q.corre;corre.visible=q.corre;(q.corre?c:b).aplica(q.pose);if(!coroa)return;const onde=q.corre?correndo:noAlto;if(coroa.parent!==onde.cabeca)onde.cabeca.add(coroa);return onde;
+};
+const solta=coroa&&ensaiaCoroa(coroa,poe,cena.dur,altura);
+const bola=cena.objeto&&Clay.fx?S(.095,COL.yellow,0,0,0):null;if(bola){bola.add(Tor(.93,.2,COL.red,0,0,0));fx.add(bola)}
+return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
+  const s=t*cena.dur;const onde=poe(s);if(coroa)solta(s,onde.base);
+  if(bola){const p=cena.objeto(s),d=p.x*altura-L;bola.visible=!p.some;bola.position.set(B.x+u.x*d,p.y*altura+.035,B.z+u.z*d);bola.rotation.set(p.gira*u.z,0,-p.gira*u.x);bola.scale.setScalar(Math.max(.001,p.tam)*.095)}
+  while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
+  segue(s,t);
+},fim(){
+  velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
+  escultura.visible=true;corre.visible=false;if(coroa){noAlto.cabeca.add(coroa);coroa.position.copy(b.coroaBase);coroa.rotation.set(0,0,0)}b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;fim();done()
+}};
+}
+// segundos da cena no ritmo de cada modo
+const duracao=s=>s*1000*(Clay.mode==='cinematic'?1.3:Math.max(.74,Math.min(.86,2.35/s)));
+// ---------- cena do motoboy ----------
+const EIXOY=new THREE.Vector3(0,1,0),EUL=new THREE.Euler(0,0,0,'YXZ');
+// põe a moto com o pneu de trás no ponto dado, girada e tombada em volta dele; casa = onde está o grupo da peça
+function poeMoto(corpo,alt,casa,yaw,pneu,rumo,tomba){
+  EUL.set(0,rumo,tomba*Math.PI/180);corpo.position.set(0,-.152*alt,.108*alt).applyEuler(EUL).multiplyScalar(SCALE).add(pneu).sub(casa).divideScalar(SCALE).applyAxisAngle(EIXOY,-yaw);
+  EUL.y-=yaw;corpo.rotation.copy(EUL);
+}
+// caramelo capturado pelo motoboy: ganha um petisco no ar e pula para o lado atrás dele
+function ganhaPetisco(o,p,lado,de){
+  const {f,b,c,corpo,escultura,corre,ped,alt}=atores.get(o),yaw=o.userData.yaw,rumo=Math.atan2(lado.x,lado.z),volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),cena=f.cena(.8,1,2,null,volta),pulo=cena.eventos.find(e=>e[1]==='pulo'&&e[0]>.3)?.[0]??.5,osso=petisco(),a=new THREE.Vector3(),z=new THREE.Vector3();fx.add(osso);
+  const alvo=p.clone().addScaledVector(lado,.52).setY(1.12);let lancou=false;
+  return w=>{
+    // w = segundos contados de quando ele abocanha
+    const s=Math.max(0,Math.min(cena.dur,w+pulo+.16)),q=cena.quadro(s),some=ease(sat((w-.14)/.22));
+    corpo.position.set(lado.x*q.x,0,lado.z*q.x).divideScalar(SCALE).applyAxisAngle(EIXOY,-yaw);corpo.position.y=q.y*alt+.1*Math.max(0,Math.sin(Math.PI*sat((w+.12)/.4)));corpo.rotation.y=volta*q.vira;
+    const e=Math.max(.001,1-some);corpo.scale.set(alt*e/Math.sqrt(q.esc),alt*e*q.esc,alt*e/Math.sqrt(q.esc));ped.scale.setScalar(Math.max(.001,1-ease(sat((w+.06)/.2))));
+    escultura.visible=!q.corre;corre.visible=q.corre;(q.corre?c:b).aplica(q.pose);
+    const voa=sat((w+.42)/.42);osso.visible=w>-.42&&some<1;if(voa>0&&!lancou){lancou=true;a.copy(de());a.y=Math.max(a.y+.9,1)}
+    if(w<0)osso.position.lerpVectors(a,alvo,voa).setY(a.y+(alvo.y-a.y)*voa+1.5*voa*(1-voa));
+    else{const h=(q.corre?c:b).osso.cabeca;h.updateWorldMatrix(true,false);osso.position.copy(z.set(0,.03,.17).applyMatrix4(h.matrixWorld))}
+    osso.rotation.set(w<0?w*14:0,rumo+Math.PI/2*(w<0?0:1),w<0?w*9:0);osso.scale.setScalar(1.15*e);
+  };
+}
+// moto espantada pelo caramelo: balança, tomba para o lado e some
+function perdeEquilibrio(o,p,lado){
+  const {b,corpo,ped,alt}=atores.get(o),yaw=o.userData.yaw,frente=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),dir=new THREE.Vector3(frente.z,0,-frente.x),s=dir.dot(lado)>0?1:-1,pneu=new THREE.Vector3(),pose=new Float32Array(PARADO.length),I=MOTOBOY.i;
+  return w=>{
+    // w = segundos contados de quando ela cai
+    const treme=sat((w+.55)/.5),q=sat(w/.30),quica=w>.30?9*Math.abs(Math.sin((w-.30)*17))*Math.exp(-(w-.30)*9):0,tomba=-s*(w<0?-15*treme*Math.sin(w*17):84*q*q-quica),sai=ease(sat((w-.46)/.2)),e=Math.max(.001,1-sai);
+    pose.set(PARADO);const susto=ease(sat((w+1.05)/.22)),inc=w<0?-15*susto+6*treme*Math.sin(w*23):-15+41*q;for(const n of ['moto','rodaT','rodaF','coxaE','coxaD'])pose[I[n]]=inc;pose[I.torso]=inc*.6;pose[I.mochila]=inc*.5;pose[I.torso+2]=-tomba*(w<0?.5:.1);pose[I.cabeca]=w<0?6*treme:inc*.3;pose[I.cabeca+1]=w<0?20*treme*Math.sin(w*9):0;pose[I.cabeca+2]=-tomba*(w<0?.7:.15);
+    b.aplica(pose);pneu.copy(p).addScaledVector(frente,-.108*alt*SCALE-.17*susto).addScaledVector(dir,s*(.30*q+.12*sat((w-.2)/.3)));pneu.y=p.y+.173*(1-q*q)+.12*q*q+.16*Math.sin(Math.PI*q);
+    corpo.scale.setScalar(alt*e);poeMoto(corpo,alt*e,p,yaw,pneu,yaw,tomba);ped.scale.setScalar(Math.max(.001,1-ease(sat((w-.02)/.2))));
+  };
+}
+function cenaMoto(o,from,to,m,v,done,bd){
+const {f,b,corpo,ped,alt}=atores.get(o),g=o.children[0],yaw=o.userData.yaw,A=sqPos(from),B=sqPos(to),L=A.distanceTo(B),u=B.clone().sub(A).normalize();
+// escolhe o L que está livre; na captura prefere chegar pela perna comprida, para ter onde frear
+const x0=from&7,y0=from>>3,x1=to&7,y1=to>>3,vazio=(x,y)=>!bd[y*8+x]||y*8+x===from,passa=(xa,ya,xb,yb)=>{const n=Math.max(Math.abs(xb-xa),Math.abs(yb-ya));for(let k=1;k<=n;k++){const x=xa+(xb-xa)/n*k,y=ya+(yb-ya)/n*k;if((x!==x1||y!==y1)&&!vazio(x,y))return false}return true};
+const comprida=Math.abs(x1-x0)===2?{x:x1,y:y0}:{x:x0,y:y1},curta=Math.abs(x1-x0)===2?{x:x0,y:y1}:{x:x1,y:y0};
+const livre=import.meta.env?.DEV&&T3.salta?null:(m.cap?[curta]:v===2?[curta,comprida]:[comprida,curta]).find(q=>passa(x0,y0,q.x,q.y)&&passa(q.x,q.y,x1,y1)),dentro=livre&&(livre===comprida?{x:x0+Math.sign(x1-x0)*(Math.abs(x1-x0)===2?1:1),y:y0+Math.sign(y1-y0)}:{x:x0+Math.sign(x1-x0),y:y0+Math.sign(y1-y0)});
+const cena=f.cena({A,B,yaw,quina:livre?sqPos(livre.y*8+livre.x):null,cap:m.cap?.[1]||null,v,folga:!livre||vazio(dentro.x,dentro.y)}),ms=duracao(cena.dur);
+const {aqui,som,poeira,fim,segue}=palco(o,A,B,L,u),rico=Clay.fx,rua=rico&&estrada(cena),cel=rico&&celular(),luz=rico&&farol();let ev=0,latiu=false;
+if(rico){fx.add(rua.grupo,cel.grupo);b.raiz.add(luz)}
+o.position.copy(B);o.userData.anim=true;
+const velho=ped.clone();g.add(velho);const pe=(p,e)=>{p.visible=e>.01;p.position.y=-(1-e)*.36/SCALE;p.scale.y=.6+.4*Math.min(1.1,e)},brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;
+const poe=s=>{
+  const q=cena.quadro(s);aqui.set(q.x,B.y+q.y,q.z);
+  poeMoto(corpo,alt,B,yaw,aqui,q.rumo+q.giro*Math.PI/180,q.tomba);b.aplica(q.pose);
+  velho.position.copy(A).sub(B).divideScalar(SCALE).applyAxisAngle(EIXOY,-yaw);pe(velho,q.sai);pe(ped,brota(q.entra));
+  if(rico){
+    rua.anda(cena.distancia(s),sat((s-cena.aceita+.1)/.5),sat((s-cena.pousou-.05)/.3));cel.anda(s,cena.toca,cena.aceita);cel.grupo.position.set(aqui.x+Math.sin(q.rumo)*.58,B.y+1.36,aqui.z+Math.cos(q.rumo)*.58);cel.grupo.rotation.set(-.1,Math.atan2(cel.grupo.position.x-camera.position.x,cel.grupo.position.z-camera.position.z),cel.grupo.rotation.z,'YXZ');luz.material.opacity=.26*q.farol;luz.visible=q.farol>.01;
+  }
+  return q;
+};
+return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
+  const s=t*cena.dur,q=poe(s);latem=s>cena.sai&&s<cena.pousou+.3;
+  while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='poeira'||k==='pousa'||k==='freia')poeira(aqui,k==='pousa'?7:5);if(k==='pulo')poeira(aqui,4,.8)
+    if(k==='pulo'&&!latiu&&pertoDeCao(A,B)){latiu=true;setTimeout(()=>som('late'),260);setTimeout(()=>som('late'),470)}}
+  segue(s,t);
+},fim(){
+  velho.removeFromParent();if(rico){rua.fim();luz.removeFromParent();luz.material.dispose()}corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;fim();done()
+}};
+}
+const PERTO=2.3,pertoDeCao=(A,B)=>[...pieceObjs.values()].some(o=>!o.userData.anim&&o.userData.boneco==='caramelo'&&Math.min(o.position.distanceTo(A),o.position.distanceTo(B))<PERTO);
+let foco=null,latem=false;
 // rainha capturada: a coroa salta, quica no tabuleiro e some
 function coroaCai(c,dona,p,lado,ms,hit){
   dona.updateMatrixWorld(true);fx.attach(c);const a=c.position.clone(),e=c.scale.x,chao=.05,fim=Math.min(1,hit+.42);
@@ -401,7 +489,7 @@ function coroaCai(c,dona,p,lado,ms,hit){
 }
 // a mesma partida dá sempre a mesma variação, nos dois aparelhos, e nunca repete a anterior do mesmo tipo
 function variacao(moves,i){
-const tipo=m=>{const q=m.piece[1]==='q'&&proto[m.piece]?.userData.boneco;return m.piece+(q?porte(Math.max(Math.abs((m.from&7)-(m.to&7)),Math.abs((m.from>>3)-(m.to>>3)))):m.cap?.[1]||'-')};
+const tipo=m=>{const q='pq'.includes(m.piece[1])&&proto[m.piece]?.userData.boneco;return m.piece+(q?porte(Math.max(Math.abs((m.from&7)-(m.to&7)),Math.abs((m.from>>3)-(m.to>>3)))):m.cap?.[1]||'-')};
 const eu=tipo(moves[i]);let n=0;for(let j=0;j<i;j++)if(tipo(moves[j])===eu)n++;
 return eu[1]==='q'?n%2:(n+moves[0].from+moves[0].to)%3
 }
@@ -409,11 +497,11 @@ T3.animando=()=>tweens.length>0;
 // termina na hora a cena que estiver passando
 T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
 T3.render=function(anim,preview){
-tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
+tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;latem=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
 const v=!m?0:preview?Clay.variant:variacao(G.moves,G.moves.length-1);
 let ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,cinematic:m.cap?2850:2150}[Clay.mode])/(preview?Clay.speed:1);
-let hit=.46,some=.28,golpe=null;
+let hit=.46,some=.28,golpe=null,seg=1;
 st.bd.forEach((p,i)=>{
   if(!p)return;
   const o=makePiece(p);o.userData.sq=i;
@@ -422,8 +510,8 @@ st.bd.forEach((p,i)=>{
   if(step){
     if(m.promo){const dog=makePiece(m.piece);dog.getObjectByName('time').removeFromParent();o.add(dog);o.children[0].visible=false;tweens.push({dur:ms,fn:k=>{dog.visible=k<.5;o.children[0].visible=k>=.5},done:()=>o.remove(dog)})}
     // peças com ossos têm cena própria; no competitivo e com movimento reduzido só deslizam
-    if(atores.get(o)?.c&&!m.promo&&!Clay.reduce&&Clay.mode!=='competitive'){
-      const c=cenaBoneco(o,step[0],i,m,v,()=>fx.clear());ms=T3.duration=c.ms/(preview?Clay.speed:1);if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo}
+    if((atores.get(o)?.c||atores.get(o)?.f.anda)&&!m.promo&&!Clay.reduce&&Clay.mode!=='competitive'){
+      const c=(atores.get(o).f.anda?cenaMoto:cenaBoneco)(o,step[0],i,m,v,()=>fx.clear(),st.bd);ms=T3.duration=c.ms/(preview?Clay.speed:1);if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo;seg=c.dur}
       c.poe(0);tweens.push({dur:ms,fn:c.poe,done:c.fim});
     }else moveActor(o,step[0],i,m,v,ms,()=>fx.clear());
   }
@@ -433,8 +521,11 @@ if(m){
   if(m.cap){
     const victim=makePiece(m.cap),p=sqPos(m.ep?m.to+(m.piece[0]==='w'?8:-8):m.to);
     pieceLayer.add(victim);victim.position.copy(p);victim.userData.anim=true;
-    if(atores.has(victim)&&!Clay.reduce&&Clay.fx)coroaCai(atores.get(victim).b.coroa,victim,p,v===1?-1:1,ms,hit);
-    tweens.push({dur:ms,fn:t=>{
+    if(atores.get(victim)?.b.coroa&&!Clay.reduce&&Clay.fx)coroaCai(atores.get(victim).b.coroa,victim,p,v===1?-1:1,ms,hit);
+    // duplas com cena própria: a peça capturada sai para o lado de quem chegou
+    const sinal=v===1?-1:1,lateral=golpe&&new THREE.Vector3(-golpe.z*sinal,0,golpe.x*sinal),dupla=m.piece[1]+m.cap[1],especial=!golpe||!atores.get(victim)||!Clay.fx?null:dupla==='np'?ganhaPetisco(victim,p,lateral,()=>foco||p):dupla==='pn'?perdeEquilibrio(victim,p,lateral):null;
+    if(especial)tweens.push({dur:ms,fn:t=>especial((t-hit)*seg+(dupla==='np'?.28:0)),done:()=>{solta(victim);pieceLayer.remove(victim)}});
+    else tweens.push({dur:ms,fn:t=>{
       const e=ease(sat((t-(Clay.reduce?.08:hit))/(Clay.reduce?.34:some))),k=m.cap[1],sign=v===1?-1:1;
       victim.position.x=p.x+sign*e*({p:.75,n:.91,b:.24,q:.62,r:.15}[k]);
       if(golpe){victim.position.set(p.x+golpe.x*.5*e-golpe.z*.55*sign*e,0,p.z+golpe.z*.5*e+golpe.x*.55*sign*e)}
@@ -442,7 +533,7 @@ if(m){
       victim.rotation.y=e*(k==='b'?6:2)*sign;victim.scale.setScalar(Math.max(.001,1-e));
     },done:()=>{solta(victim);pieceLayer.remove(victim)}});
   }
-  if(!Clay.reduce&&m.piece[1]!=='n'&&!(m.piece[1]==='q'&&T3.boneco))tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
+  if(!Clay.reduce&&m.piece[1]!=='n'&&!proto[m.piece]?.userData.boneco)tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
 }
 if(preview)hlLayer.clear();else T3.renderHL()
 };
@@ -489,7 +580,7 @@ T3.setSide = function (black) {
 T3.spin = () => { cam.tTheta += Math.PI; };
 T3.cam = cam;
 T3.PHI = PHI;
-if (import.meta.env?.DEV) T3.atorEm = i => { const o = pieceObjs.get(i), a = o && atores.get(o), p = sqPos(i); return !!a && o.position.distanceTo(p) < 1e-3 && a.corpo.position.length() < 1e-3 && a.ped.visible && a.ped.position.length() < 1e-3 && o.children[0].children.length === 2 && a.b.coroa.position.distanceTo(a.b.coroaBase) < 1e-3; };
+if (import.meta.env?.DEV) T3.atorEm = i => { const o = pieceObjs.get(i), a = o && atores.get(o), p = sqPos(i); return !!a && o.position.distanceTo(p) < 1e-3 && a.corpo.position.length() < 1e-3 && a.ped.visible && a.ped.position.length() < 1e-3 && o.children[0].children.length === 2 && (!a.b.coroa || a.b.coroa.position.distanceTo(a.b.coroaBase) < 1e-3); };
 if (import.meta.env?.DEV) T3.yawOf = i => +pieceObjs.get(i).children[0].rotation.y.toFixed(3);
 T3.screenOf = (i, h = 0) => { camera.updateMatrixWorld(); const p = sqPos(i); p.y += h; p.project(camera); const rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
 

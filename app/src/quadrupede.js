@@ -10,6 +10,7 @@ const ossos = { quadril: null, ventre: 'quadril', peito: 'ventre', pescoco: 'pei
 for (const s of 'ED') Object.assign(ossos, { ['braco' + s]: 'peito', ['antebraco' + s]: 'braco' + s, ['mao' + s]: 'antebraco' + s, ['coxa' + s]: 'quadril', ['canela' + s]: 'coxa' + s, ['pe' + s]: 'canela' + s, ['dedo' + s]: 'pe' + s });
 for (let k = 1; k < 7; k++) ossos['rabo' + k] = k > 1 ? 'rabo' + (k - 1) : 'quadril';
 export const CORRIDA = new Molde({ ossos, rabo: [], ponta: [0, 0, 0] });
+export const CACHORRO = new Molde({ ossos: { ...ossos, orelhaE: 'cabeca', orelhaD: 'cabeca', lingua: 'cabeca' }, rabo: [], ponta: [0, 0, 0] });
 
 const gira = (a, [y, z]) => { const c = cos(a * RAD), s = sin(a * RAD); return [y * c - z * s, y * s + z * c]; };
 const soma = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], ang = v => atan2(v[1], v[0]) / RAD, tam = v => hypot(v[0], v[1]);
@@ -28,9 +29,10 @@ export const PATAS = ['TE', 'TD', 'FE', 'FD'];                  // traseiras e d
 const ombro = p => p[0] === 'F' ? J.braco[1] : J.coxa[1];
 
 /* trilhas: x, y (altura do meio do corpo), incl (inclinação), arco (coluna: + encolhida), pesc, cab, rabo; todas função de t
+   (e, se houver: lado, torto = cabeça inclinada, olha, abana, orelha)
    apoios[pata] = [{ t0, t1, x, h, corre }] em ordem; x no caminho, h = altura do piso, corre = quanto desliza (freada) */
-export function anda(tr, apoios, fora = {}) {
-  const v = new Float32Array(CORRIDA.n), I = CORRIDA.i, poe = (n, x, y = 0, z = 0) => { const k = I[n]; v[k] = x; v[k + 1] = y; v[k + 2] = z; };
+export function anda(tr, apoios, fora = {}, molde = CORRIDA) {
+  const v = new Float32Array(molde.n), I = molde.i, poe = (n, x, y = 0, z = 0) => { const k = I[n]; v[k] = x; v[k + 1] = y; v[k + 2] = z; };
   const info = { falta: 0, patas: {} };
   const pata = (p, t) => {
     const l = apoios[p]; let i = 0; while (i < l.length - 1 && t >= l[i + 1].t0) i++;
@@ -45,8 +47,8 @@ export function anda(tr, apoios, fora = {}) {
   return { info, pata, junta, pose(t) {
     const x = tr.x(t), aV = tr.incl(t), f = tr.arco(t), aQ = aV - f, aT = aV + f;
     const V = [tr.y(t), J.ventre[1] + tr.dz(t)], Q = sub(V, gira(aQ, sub(J.ventre, J.quadril))), T = soma(V, gira(aV, sub(J.peito, J.ventre)));
-    v[0] = 0; v[1] = Q[0] - J.quadril[0]; v[2] = Q[1] - J.quadril[1];
-    poe('quadril', aQ, tr.gingado?.(t) || 0); poe('ventre', aV); poe('peito', aT); poe('pescoco', tr.pesc(t)); poe('cabeca', tr.cab(t), tr.olha?.(t) || 0);
+    v[0] = tr.lado?.(t) || 0; v[1] = Q[0] - J.quadril[0]; v[2] = Q[1] - J.quadril[1];
+    poe('quadril', aQ, tr.gingado?.(t) || 0); poe('ventre', aV); poe('peito', aT); poe('pescoco', tr.pesc(t)); poe('cabeca', tr.cab(t), tr.olha?.(t) || 0, tr.torto?.(t) || 0);
     info.falta = 0;
     for (const p of PATAS) {
       const s = p[1], F = p[0] === 'F', c = fora[p]?.(t) || pata(p, t), se = F ? 0 : tr.senta?.(t) || 0, S = [c.y, c.x - x + .07 * se]; info.patas[p] = c;
@@ -64,7 +66,9 @@ export function anda(tr, apoios, fora = {}) {
       }
     }
     // rabo: cada gomo repete o movimento do quadril um pouco depois
-    for (let k = 1; k < 7; k++) { const d = t - k * .034; poe('rabo' + k, tr.rabo(d, k) - .55 * (tr.incl(d) - tr.arco(d)), (tr.balanca?.(d, k) || 0)); }
+    for (let k = 1; k < 7; k++) { const d = t - k * .034; poe('rabo' + k, tr.rabo(d, k) - .55 * (tr.incl(d) - tr.arco(d)), tr.balanca?.(d, k) || 0, tr.abana?.(d, k) || 0); }
+    // orelhas moles e língua acompanham a cabeça e balançam com ela
+    if (I.orelhaE) { const c = tr.cab(t), o = tr.orelha(t), z = tr.torto?.(t) || 0, y = tr.olha?.(t) || 0; poe('orelhaE', c, y, z + o); poe('orelhaD', c, y, z - o); poe('lingua', c - o * .5, y, z); }
     return v;
   } };
 }

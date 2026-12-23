@@ -1,11 +1,14 @@
-<!-- npm run dev e abrir /tools/articular/ver.html : corpo de corrida parado, de vários lados -->
+<!-- npm run dev e abrir /tools/articular/ver.html?f=corrida : confere um corpo de vários lados.
+ f = arquivo da skin; m = src/arquivo.js:MOLDE para usar poses; p = lista de poses em JSON; a = lista de câmeras [giro, altura]; y, r = mira e distância -->
 <body style="margin:0"><script type="module">
-import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
-const S=600,A=[[1.5708,.1],[.7,.35],[0,.1],[2.5,.4],[Math.PI,.2],[1.2,-.35]],r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(3*S,2*S);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
+import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import {Boneco} from '/src/boneco.js';
+const q=new URLSearchParams(location.search),f=q.get('f')||'corrida',S=+(q.get('s')||500),P=JSON.parse(q.get('p')||'[{}]'),K=JSON.parse(q.get('a')||'[[1.5708,0.1],[0.7,0.35],[0,0.1],[2.5,0.4],[3.1416,0.2],[-1.5708,0.1]]'),N=P.length*K.length,C=+(q.get('c')||(P.length>1?K.length>1?K.length:4:3)),L=Math.ceil(N/C),yc=+(q.get('y')||.36),zc=+(q.get('z')||0),R=+(q.get('r')||3.1);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(C*S,L*S);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
 const s=new THREE.Scene();s.background=new THREE.Color('#e9e2d2');s.add(new THREE.HemisphereLight('#fff','#987',2.6));const d=new THREE.DirectionalLight('#fff',2.4);d.position.set(3,5,4);s.add(d);
-const L=f=>new THREE.TextureLoader().loadAsync('/skins/brazilian-core/'+f),map=await L('corrida.webp'),nm=await L('corrida-n.webp');map.flipY=nm.flipY=false;map.colorSpace='srgb';
-const g=(await new GLTFLoader().loadAsync('/skins/brazilian-core/corrida.glb')).scene;g.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});o.frustumCulled=false}});s.add(g);
-const cam=new THREE.PerspectiveCamera(22,1,.01,100);A.forEach(([a,e],i)=>{const R=3.1;cam.position.set(Math.sin(a)*R*Math.cos(e),.36+Math.sin(e)*R,-.1+Math.cos(a)*R*Math.cos(e));cam.lookAt(0,.36,-.1);r.setViewport(i%3*S,(1-(i/3|0))*S,S,S);r.setScissor(i%3*S,(1-(i/3|0))*S,S,S);r.render(s,cam)});// ?pose=1 : de lado, com o pescoço em vários ângulos [pescoço, cabeça]
-if(location.search.includes('pose')){const o={};g.traverse(n=>{if(n.isBone)o[n.name]=n});[[0,0],[15,8],[-18,-8],[25,-5],[-40,0],[-5,18]].forEach(([p,c],i)=>{o.pescoco.rotation.x=p*Math.PI/180;o.cabeca.rotation.x=(c-p)*Math.PI/180;const R=2.4,a=i===4?1.2:1.5708;cam.position.set(Math.sin(a)*R,.5,.1+Math.cos(a)*R);cam.lookAt(0,.4,.1);r.setViewport(i%3*S,(1-(i/3|0))*S,S,S);r.setScissor(i%3*S,(1-(i/3|0))*S,S,S);r.render(s,cam)})}
+const D='/skins/brazilian-core/',T=n=>new THREE.TextureLoader().loadAsync(D+n),map=await T(f+(q.has('verde')?'-verde':'')+'.webp'),nm=await T(f+'-n.webp');map.flipY=nm.flipY=false;map.colorSpace='srgb';
+const g=(await new GLTFLoader().loadAsync(D+f+'.glb')).scene;g.traverse(o=>{if(o.isMesh){o.material=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});o.frustumCulled=false}});s.add(g);
+let b,M;if(q.get('m')){const [a,n]=q.get('m').split(':');M=(await import('/src/'+a))[n];b=new Boneco(g,M)}
+const cam=new THREE.PerspectiveCamera(22,1,.01,100);let i=0;
+for(const p of P){if(b)b.aplica(M.pose(p));for(const [a,e] of K){cam.position.set(Math.sin(a)*R*Math.cos(e),yc+Math.sin(e)*R,zc+Math.cos(a)*R*Math.cos(e));cam.lookAt(0,yc,zc);const x=i%C*S,y=(L-1-(i/C|0))*S;r.setViewport(x,y,S,S);r.setScissor(x,y,S,S);r.render(s,cam);i++}}
 window.ok=1;window.info='';
 </script></body>
