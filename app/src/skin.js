@@ -1,0 +1,45 @@
+// Uma skin é uma pasta em public/skins/<id>/ com um skin.json e os modelos leves.
+// Trocar de tema (Golden City, parceiros) é só apontar para outra pasta.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+export const SKIN = { id: null, nome: '', models: {} };
+const base = import.meta.env.BASE_URL + 'skins/';
+
+export async function loadSkin(id, onProgress = () => {}) {
+  const dir = base + id + '/';
+  const res = await fetch(dir + 'skin.json');
+  if (!res.ok) throw new Error('skin ' + id + ': ' + res.status);
+  const cfg = await res.json();
+  const gltf = new GLTFLoader(), tex = new THREE.TextureLoader();
+  const map = async (file, color) => {
+    const t = await tex.loadAsync(dir + file);
+    t.flipY = false; t.anisotropy = 4;
+    if (color) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const models = {}, list = Object.entries(cfg.pecas);
+  let done = 0;
+  // uma peça que falha fica de fora e o jogo usa a versão de reserva dela
+  await Promise.all(list.map(async ([key, p]) => {
+    try {
+      const [g, w, b, n] = await Promise.all([
+        gltf.loadAsync(dir + p.arquivo + '.glb'), map(p.arquivo + '.webp', true), map(p.arquivo + '-verde.webp', true), map(p.arquivo + '-n.webp')
+      ]);
+      const mat = m => new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalMapType: THREE.ObjectSpaceNormalMap, roughness: .82, metalness: 0 });
+      models[key] = { scene: g.scene, altura: p.altura, mats: { w: mat(w), b: mat(b) } };
+    } catch (e) { console.warn('modelo não carregou:', key, e); }
+    onProgress(++done / list.length);
+  }));
+  Object.assign(SKIN, { id, nome: cfg.nome, models });
+}
+
+// devolve um grupo no tamanho certo, ou null se a skin não tem essa peça
+export function skinPiece(code) {
+  const m = SKIN.models[code[1]];
+  if (!m) return null;
+  const g = m.scene.clone();
+  g.traverse(o => { if (o.isMesh) { o.material = m.mats[code[0]]; o.castShadow = o.receiveShadow = true; } });
+  g.scale.multiplyScalar(m.altura);
+  return g;
+}

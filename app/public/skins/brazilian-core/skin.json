@@ -1,0 +1,9 @@
+{
+  "nome": "Brazilian Core",
+  "pecas": {
+    "p": { "arquivo": "peao", "altura": 1.04 },
+    "n": { "arquivo": "cavalo", "altura": 1.14 },
+    "q": { "arquivo": "rainha", "altura": 1.4 },
+    "k": { "arquivo": "rei", "altura": 1.55 }
+  }
+}
