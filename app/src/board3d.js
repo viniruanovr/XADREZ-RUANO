@@ -349,7 +349,7 @@ const {b,corpo,ped,alt,c,corre,escultura}=atores.get(o),g=o.children[0],yaw=o.us
 const casas=Math.max(Math.abs((from&7)-(to&7)),Math.abs((from>>3)-(to>>3))),u=B.clone().sub(A).normalize(),rumo=Math.atan2(u.x,u.z);
 const cine=Clay.mode==='cinematic';
 const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE,cena=cenaOnca(L,casas,v%2,!!m.cap,volta),ritmo=cine?1.3:Math.max(.74,Math.min(.86,2.35/cena.dur));
-const coroa=b.coroa,noAlto={cabeca:coroa.parent,base:b.coroaBase},correndo={cabeca:c.osso.cabeca,base:b.coroaBase.clone().add(new THREE.Vector3(0,.0035,-.011))};
+const coroa=b.coroa,noAlto={cabeca:coroa.parent,base:b.coroaBase},correndo={cabeca:c.osso.cabeca,base:b.coroaBase.clone().add(new THREE.Vector3(0,-.0835,.010))};
 const local=(x,z,out)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return out.set((x*c-z*s)/SCALE,0,(x*s+z*c)/SCALE)};
 o.position.copy(B);o.userData.anim=true;
 const velho=ped.clone();g.add(velho);const brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;

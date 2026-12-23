@@ -9,20 +9,27 @@ S, P, N, C = carregar(glb, jpg)
 rng = np.random.default_rng(7)
 
 # ---- juntas em pe (y = 0 e o chao, z = frente). E = lado +x ----
-J = dict(quadril=(0, .315, -.19), ventre=(0, .325, -.03), peito=(0, .325, .12), pescoco=(0, .375, .175), cabeca=(0, .47, .212),
+J = dict(quadril=(0, .315, -.19), ventre=(0, .325, -.03), peito=(0, .325, .12), pescoco=(0, .362, .150), cabeca=(0, .486, .258),
  bracoE=(.062, .285, .165), antebracoE=(.066, .165, .125), maoE=(.064, .050, .150), dedosE=(.064, .022, .185),
  coxaE=(.060, .305, -.195), canelaE=(.074, .185, -.125), peE=(.070, .095, -.245), dedoE=(.070, .024, -.205))
 for k in list(J):
     if k.endswith('E'): J[k[:-1] + 'D'] = (-J[k][0],) + J[k][1:]
 J = {k: np.array(v, float) for k, v in J.items()}
 RABO = curva([(0, .355, -.27), (0, .350, -.34), (0, .325, -.42), (0, .30, -.50), (0, .295, -.58), (0, .31, -.67), (0, .325, -.74)], 60)
-COLEIRA = np.array([.009, .703, .034]); MUDA = np.array([0, .47, .215]) - COLEIRA    # leva a cabeca da escultura para o pescoco em pe
+
+# ---- pescoco: na escultura ele e vertical; correndo vai para a frente. A coleira inclina junto, a cabeca fica nivelada
+# e a pele entre as duas estica (garganta) e encolhe (nuca) ----
+TOMBA = np.radians(40); COL0, COL = np.array([.009, .725, .034]), np.array([0, .425, .205]); EIXOP = np.array([0, np.cos(TOMBA), np.sin(TOMBA)])
+MUDA = COL + .145 * EIXOP - np.array([.009, .84, .05])                                       # a cabeca so anda, sem girar
+def solta(X): t = np.clip((X[:, 1] - .747 + 1.2 * np.maximum(0, X[:, 2] - .095)) / .055, 0, 1); return (t * t * (3 - 2 * t))[:, None]   # 0 na coleira, 1 na cabeca
+def tomba(X, a): c, s = np.cos(a), np.sin(a); return np.stack([X[:, 0], X[:, 1] * c - X[:, 2] * s, X[:, 1] * s + X[:, 2] * c], 1)
+def leva(X): w = solta(X); return (COL + tomba(X - COL0, TOMBA)) * (1 - w) + (X + MUDA) * w
 
 # ---- cabeca com coleira, sem a coroa ----
 EIXO = np.array([0, 1, -.375]); EIXO /= np.linalg.norm(EIXO); CC = np.array([.011, .905, -.005]) - .010 * np.cross(EIXO, [1, 0, 0])                 # centro da coroa
 PERFIL = [(0, -.003), (.0555, -.003), (.0575, .015), (.062, .028), (.088, .036), (.088, .2), (0, .2)]
 regiao = torno(PERFIL, CC, EIXO) + torno([(max(0, a - .003), b) for a, b in PERFIL], CC - .009 * np.cross(EIXO, [1, 0, 0]), EIXO)
-cab = malha(maior((S ^ caixa(-1, 1, .7045, 2, -1, 1)) - regiao), 3000); cab.vertices += MUDA
+cab = malha(maior((S ^ caixa(-1, 1, .7045, 2, -1, 1)) - regiao), 3400); SOLTA = solta(np.asarray(cab.vertices))[:, 0]; cab.vertices = leva(np.asarray(cab.vertices))
 
 # ---- corpo por distancias suaves ----
 R = float(sys.argv[4]) if len(sys.argv) > 4 else .0055; lo, hi = np.array([-.15, -.012, -.36]), np.array([.15, .52, .33]); eixos = [np.arange(a, b, R) for a, b in zip(lo, hi)]
@@ -36,8 +43,8 @@ def uni(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b + (a - b) *
 def corta(a, b, k): return -uni(-a, b, k)
 tor = uni(cap((0, .325, .10), (0, .325, -.04), .098, .086, .90), cap((0, .325, -.04), (0, .325, -.20), .083, .090, .92), .04)
 tor = uni(tor, elip((0, .305, .165), (.082, .100, .085)), .04)                              # peito
-tor = uni(tor, cap((0, .37, .155), (0, .455, .208), .078, .066), .05)                         # pescoco
-tor = uni(tor, cap((0, .46, .211), (0, .50, .215), .064, .060), .01)
+tor = uni(tor, cap((0, .355, .125), COL - EIXOP * .02, .086, .068), .05)                      # pescoco
+tor = uni(tor, cap(COL - EIXOP * .015, COL + EIXOP * .012, .064, .060), .01)
 tor = uni(tor, cap((0, .35, -.25), (0, .355, -.285), .045, .034), .04)                        # raiz do rabo
 corpo = tor
 for s in 'ED':
@@ -80,14 +87,14 @@ def pesosCorpo(X):
     # suaviza pela vizinhanca da malha
     e = corpoM.edges_unique; A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(len(X),) * 2).tocsr(); g = np.asarray(A.sum(1)).ravel()
     for _ in range(5): W = .5 * W + .5 * (A @ W) / g[:, None]
-    # topo do pescoco acompanha a coleira
-    t = np.clip((X[:, 1] - .45) / .03, 0, 1)[:, None] * (X[:, 2:3] > .1); alvo = np.zeros(len(nomes)); alvo[nomes.index('cabeca')] = .5; alvo[nomes.index('pescoco')] = .5
+    # perto da coleira o corpo segue so o pescoco
+    t = np.clip(((X - COL) @ EIXOP + .062) / .042, 0, 1)[:, None] * (X[:, 1:2] > .33); alvo = np.zeros(len(nomes)); alvo[nomes.index('pescoco')] = 1
     return W * (1 - t) + alvo * t
 WC = pesosCorpo(np.asarray(corpoM.vertices))
 X = np.asarray(raboM.vertices); t = cKDTree(RABO).query(X)[1] / 59 * NR; WR = np.zeros((len(X), len(nomes)))
 for k in range(NR): WR[:, nomes.index(f'rabo{k + 1}')] = np.exp(-((t - (k + .5)) / .55) ** 2)
 WR /= WR.sum(1, keepdims=True)
-X = np.asarray(cab.vertices); a = .5 + .5 * np.clip((X[:, 1] - (.47 + .045)) / .03, 0, 1); WH = np.zeros((len(X), len(nomes))); WH[:, nomes.index('cabeca')] = a; WH[:, nomes.index('pescoco')] = 1 - a
+X = np.asarray(cab.vertices); a = SOLTA; WH = np.zeros((len(X), len(nomes))); WH[:, nomes.index('cabeca')] = a; WH[:, nomes.index('pescoco')] = 1 - a
 
 # ---- pintura: rosetas como as da escultura ----
 PELO, CLARO, PRETO, MIOLO = (np.array(c, float) for c in ((198, 112, 22), (222, 150, 62), (30, 17, 8), (184, 74, 16)))
@@ -122,9 +129,10 @@ def cor(p, X, c, longe, n):
     return base
 def verde(p, X, c):
     if p != 'cabeca': return np.zeros(len(c))
-    r, g, b = c.T; y = X[:, 1] - MUDA[1]; ok = np.clip((.45 - b / np.maximum(r, 1)) / .12, 0, 1) * (r > 90); h = lambda t: np.clip((g / np.maximum(r, 1) - t) / .05, 0, 1) * ok
+    r, g, b = c.T; y = P[ALTO][VELHA.query(X)[1], 1]; ok = np.clip((.45 - b / np.maximum(r, 1)) / .12, 0, 1) * (r > 90); h = lambda t: np.clip((g / np.maximum(r, 1) - t) / .05, 0, 1) * ok
     return np.maximum(h(.57) * ((y > .700) & (y < .755)), h(.63) * ((y > .68) & (y < .78)))
-q = P[:, 1] > .70; r = assar(partes, (P[q] + MUDA.astype(np.float32), N[q], C[q]), saida, 'corrida', cor, verde)
+ALTO = P[:, 1] > .70; Q = P[ALTO]; NQ = N[ALTO]; w = solta(Q); NQ = tomba(NQ, TOMBA) * (1 - w) + NQ * w; NQ /= np.linalg.norm(NQ, axis=1, keepdims=True) + 1e-9
+Q = leva(Q).astype(np.float32); VELHA = cKDTree(Q); r = assar(partes, (Q, NQ.astype(np.float32), C[ALTO]), saida, 'corrida', cor, verde)
 
 # ---- grava ----
 g = Glb(); ids = {}; raiz = g.no(name='corrida', children=[]); g.j['scenes'][0]['nodes'] = [raiz]; filhos = g.j['nodes'][raiz]['children']

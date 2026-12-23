@@ -4,7 +4,7 @@ import { Molde, trilho, rampa } from './boneco.js';
 
 const RAD = Math.PI / 180, { sin, cos, atan2, hypot, max, min, PI, abs } = Math;
 // juntas em pé, [y, z]; as mesmas de tools/articular/corrida.py
-const J = { quadril: [.315, -.19], ventre: [.325, -.03], peito: [.325, .12], pescoco: [.375, .175], cabeca: [.47, .212],
+const J = { quadril: [.315, -.19], ventre: [.325, -.03], peito: [.325, .12], pescoco: [.362, .150], cabeca: [.486, .258],
   braco: [.285, .165], antebraco: [.165, .125], mao: [.05, .15], solaF: [0, .178], coxa: [.305, -.195], canela: [.185, -.125], pe: [.095, -.245], dedo: [.024, -.205], solaT: [0, -.19] };
 const ossos = { quadril: null, ventre: 'quadril', peito: 'ventre', pescoco: 'peito', cabeca: 'pescoco' };
 for (const s of 'ED') Object.assign(ossos, { ['braco' + s]: 'peito', ['antebraco' + s]: 'braco' + s, ['mao' + s]: 'antebraco' + s, ['coxa' + s]: 'quadril', ['canela' + s]: 'coxa' + s, ['pe' + s]: 'canela' + s, ['dedo' + s]: 'pe' + s });
@@ -49,7 +49,7 @@ export function anda(tr, apoios, fora = {}) {
     poe('quadril', aQ, tr.gingado?.(t) || 0); poe('ventre', aV); poe('peito', aT); poe('pescoco', tr.pesc(t)); poe('cabeca', tr.cab(t), tr.olha?.(t) || 0);
     info.falta = 0;
     for (const p of PATAS) {
-      const s = p[1], F = p[0] === 'F', c = fora[p]?.(t) || pata(p, t), S = [c.y, c.x - x]; info.patas[p] = c;
+      const s = p[1], F = p[0] === 'F', c = fora[p]?.(t) || pata(p, t), se = F ? 0 : tr.senta?.(t) || 0, S = [c.y, c.x - x + .07 * se]; info.patas[p] = c;
       if (F) {
         const A = soma(T, gira(aT, sub(J.braco, J.peito))), rel = S[1] - A[1];
         // punho: plana no apoio, levanta o calcanhar no fim, dobra para trás no ar
@@ -58,7 +58,7 @@ export function anda(tr, apoios, fora = {}) {
         poe('braco' + s, a); poe('antebraco' + s, b); poe('mao' + s, ap); info.falta = max(info.falta, c.no ? e : 0);
       } else {
         const A = soma(Q, gira(aQ, sub(J.coxa, J.quadril))), rel = S[1] - A[1];
-        const am = c.no ? -6 + 52 * rampa(-rel, -.12, .22) : 46 + 26 * sin(PI * min(1, c.u * 1.3)) - 62 * rampa(c.u, .35, 1), ad = c.no ? 0 : 34 * sin(PI * c.u);
+        const am = c.no ? (-6 + 52 * rampa(-rel, -.12, .22)) * (1 - se) - 50 * se : 46 + 26 * sin(PI * min(1, c.u * 1.3)) - 62 * rampa(c.u, .35, 1), ad = c.no ? 0 : 34 * sin(PI * c.u);
         const D = soma(S, gira(ad, sub(J.dedo, J.solaT))), H = soma(D, gira(am, sub(J.pe, J.dedo))), [a, b, e] = dobra(A, H, J.coxa, J.canela, J.pe, -1, c.no ? 40 : 40 + 60 * min(1, 3 * c.u, 5 * (1 - c.u)));
         poe('coxa' + s, a); poe('canela' + s, b); poe('pe' + s, am); poe('dedo' + s, ad); info.falta = max(info.falta, c.no ? e : 0);
       }
@@ -69,7 +69,10 @@ export function anda(tr, apoios, fora = {}) {
   } };
 }
 
-// andaduras: em que ponto da passada cada pata toca o chão, e por quanto tempo fica
-export const GALOPE = { toca: { TE: 0, TD: .10, FE: .45, FD: .56 }, dura: .27, arco: f => 3 + 17 * cos(2 * PI * (f - .93)), incl: f => -7 * sin(2 * PI * f), y: f => .018 * cos(4 * PI * (f - .93)) };
+// Galope: ritmo das patas, coluna, pescoço e cabeça medidos na corrida do gato do Mesh2Motion (CC0) e suavizados em ondas.
+// Pescoço e cabeça andam juntos: descem quando as patas da frente pousam e sobem quando as de trás empurram.
+const onda = (m, ...h) => f => h.reduce((s, [a, d], k) => s + a * cos(2 * PI * (k + 1) * (f - d)), m);
+export const GALOPE = { toca: { TE: 0, TD: .11, FE: .47, FD: .56 }, dura: .26, arco: onda(1, [13, .96], [2.5, .22]), incl: onda(2, [8, .60], [1.4, .25]), y: onda(-.004, [.010, .34], [.011, .25]),
+  pesc: onda(12, [11, .55], [4.5, .22]), cab: onda(6, [9, .53], [4, .22]) };
 export const TROTE = { toca: { TE: 0, FD: .03, TD: .5, FE: .53 }, dura: .46, arco: () => 3, incl: () => 0, y: f => .010 * cos(4 * PI * (f - .02)) };
 export { J, trilho, ombro };
