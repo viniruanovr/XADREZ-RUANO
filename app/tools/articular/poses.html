@@ -1,0 +1,16 @@
+<!-- npm run dev e abrir /tools/articular/poses.html#sentada,estica : mostra as poses da onça lado a lado -->
+<body style="margin:0"><script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';import * as SK from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {Boneco} from '/src/boneco.js';import {ONCA,POSES} from '/src/onca.js';
+const nomes=(location.hash.slice(1)||Object.keys(POSES).join()).split(','),n=nomes.length,S=+(new URLSearchParams(location.search).get('s')||360),col=Math.min(n,5),lin=Math.ceil(n/col);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(col*S,lin*2*S);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene();s.background=new THREE.Color('#e9e2d2');s.add(new THREE.HemisphereLight('#fff','#987',2.6));const d=new THREE.DirectionalLight('#fff',2.4);d.position.set(3,5,4);s.add(d);
+const gr=new THREE.GridHelper(2,20,'#a98','#cba');s.add(gr);
+const L=f=>new THREE.TextureLoader().loadAsync('/skins/brazilian-core/'+f),map=await L('rainha.webp'),nm=await L('rainha-n.webp');map.flipY=nm.flipY=false;map.colorSpace='srgb';
+const g=(await new GLTFLoader().loadAsync('/skins/brazilian-core/rainha.glb')).scene;const M=new THREE.MeshStandardMaterial({map,normalMap:nm,roughness:.8});
+g.traverse(o=>{if(o.isMesh){o.material=M;o.frustumCulled=false}});
+const cam=new THREE.PerspectiveCamera(22,1,.01,100);
+nomes.forEach((q,i)=>{const o=SK.clone(g),b=new Boneco(o,ONCA);b.aplica(ONCA.pose(POSES[q]));{o.updateMatrixWorld(true);const m=o.getObjectByName('onca'),v=new THREE.Vector3();let y=9;for(let k=0;k<m.geometry.attributes.position.count;k++){m.getVertexPosition(k,v);y=Math.min(y,v.y)}(window.pisos??={})[q]=+(y).toFixed(4)}if(q!=='sentada'&&q!=='agacha')b.tronco.visible=false;s.add(o);
+ (location.search.includes('b')?[[2.6,.75],[3.9,.6]]:[[1.5708,.12],[.75,.5]]).forEach(([a,e],k)=>{const R=3.4;cam.position.set(Math.sin(a)*R*Math.cos(e),.45+Math.sin(e)*R,Math.cos(a)*R*Math.cos(e));cam.lookAt(0,.45,0);const X=i%col*S,Y=lin*2*S-S-((i/col|0)*2+k)*S;r.setViewport(X,Y,S,S);r.setScissor(X,Y,S,S);r.render(s,cam)});s.remove(o)});
+window.ok=1;console.log('PISO '+JSON.stringify(window.pisos));
+</script>

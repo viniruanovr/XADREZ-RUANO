@@ -101,7 +101,7 @@ header,.player,.side{margin:0 12px}header h1{font-size:clamp(19px,5.6vw,28px)}
 .side .card:nth-child(2){padding:6px}.side .btn{padding:6px 2px;font-size:12px}
 #newBtn,#sndBtn,#flipBtn{display:none!important}
 .status{font-size:18px}.side .card:first-child{padding:10px 14px}.player{padding:5px 10px}
-.lab{display:block}.lab .wrap{width:100%}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lab{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch}.lab .wrap{order:-1;width:100%;padding:0}.lab .boardWrap{height:min(100vw,54vh);aspect-ratio:auto}#studio{margin:8px auto}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 #loading{position:fixed;inset:0;z-index:90;display:grid;place-content:center;gap:14px;text-align:center;background:#f8e9cc;font:800 24px Georgia,serif;color:#194b2a}
 #loading i{display:block;width:min(260px,60vw);height:12px;border-radius:9px;background:#ead2a6;overflow:hidden}

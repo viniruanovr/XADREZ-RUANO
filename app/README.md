@@ -15,6 +15,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 
 ## Onde fica cada coisa
 - `src/engine.js`: regras e computador. `src/board3d.js`: cena, câmera e animações. `src/app.js`: partida e multiplayer. `src/ui.js`: painéis, relógio e estúdio.
+- `src/onca.js`: poses, cenas de movimento e parada da onça. `src/boneco.js`: base das peças com ossos (mistura de poses, coroa solta), para as próximas peças.
 - `src/skin.js`: carrega a skin. `src/models.js`: peças de reserva, usadas enquanto uma peça não tem modelo final.
 - `public/skins/brazilian-core/skin.json`: quais peças a skin tem e a altura de cada uma (1 = uma casa).
 
@@ -23,3 +24,8 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 2. `python tools/converter-peca.py alta.glb basecolor.jpg saida nome 11000` (precisa de trimesh, xatlas, fast-simplification, scipy e pillow). A faixa amarela vira verde no outro time.
 3. `npx gltfpack -i saida/nome.raw.glb -o nome.glb -kn -vtf`
 4. Copie `nome.glb` e os três `.webp` para a skin e acrescente a peça no `skin.json`.
+
+## Peça com ossos (animada por partes)
+1. `python tools/articular/rainha.py alta.glb basecolor.jpg saida`: corta a escultura em tronco, corpo, rabo e coroa, põe os ossos e assa as texturas (precisa também de manifold3d). Cada peça ganha o seu roteiro de cortes; `comum.py` tem as ferramentas.
+2. No `skin.json`, a peça leva `"boneco"`. As cenas ficam em `src/onca.js` e são testadas em `tests/onca.test.js`.
+3. Para ver as poses: `npm run dev` e abrir `/tools/articular/poses.html`.

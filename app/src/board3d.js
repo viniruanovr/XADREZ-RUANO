@@ -5,8 +5,11 @@ import { G, Clay, cur } from './state.js';
 import { COL, TEAM3, M, G1, mesh, ball as S, C, Tor, BUILD } from './models.js';
 import { skinPiece } from './skin.js';
 import { tone } from './sound.js';
+import { clone as clonaBoneco } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { Boneco, ensaiaCoroa } from './boneco.js';
+import { ONCA, SENTADA, cenaOnca, paradaOnca, porte } from './onca.js';
 
-export const T3 = { duration: 0 };
+export const T3 = { duration: 0, congela: null }; // congela: 0 a 1 para a cena num ponto (testes)
 const SCALE = 1.14;
 const PHI = .74; // inclinação padrão da câmera: baixa o bastante para ver o rosto das peças
 
@@ -22,16 +25,36 @@ function makePiece(code) {
     }
     g.scale.setScalar(SCALE);
     const wrap = new THREE.Group(); wrap.add(g);
+    const boneco = model && model.userData.boneco;
     // disco na cor do time: identifica o lado mesmo com a câmera de cima
-    if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; wrap.add(disc); } wrap.userData.code = code;
+    if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; if (boneco) montaBoneco(g, model, disc); else wrap.add(disc); } wrap.userData.code = code;
     // como num tabuleiro de verdade: cada time de frente para o adversário
     wrap.userData.yaw = code[0] === 'w' ? Math.PI : 0;
     proto[code] = wrap;
   }
-  const o = proto[code].clone();
+  const o = proto[code].userData.boneco ? clonaBoneco(proto[code]) : proto[code].clone();
   // o giro entra depois do clone: copiar meia-volta pelo quaternion troca y por x e z
   o.children[0].rotation.set(0, o.userData.yaw, 0, 'YXZ');
+  if (o.userData.boneco) {
+    const corpo = o.getObjectByName('corpo'), b = new Boneco(corpo, ONCA);
+    atores.set(o, { b, corpo, ped: o.getObjectByName('pedestal'), alt: corpo.scale.y, mem: {} });
+    // o toque usa um cilindro simples: a malha com ossos é cara de testar e muda de lugar
+    o.traverse(m => { if (m.isMesh && m.name !== 'alvo') m.raycast = () => {}; });
+    b.aplica(SENTADA);
+  }
   return o;
+}
+// peças com ossos: o corpo (com a coroa) anda sozinho e o pedestal (tronco e disco do time) sai de uma casa e brota na outra
+const atores = new WeakMap();
+// devolve à placa de vídeo a textura de ossos das peças que saem de cena
+const solta = raiz => raiz.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); });
+function montaBoneco(g, model, disc) {
+  const corpo = new THREE.Group(), ped = new THREE.Group(), tronco = model.getObjectByName('tronco'), e = model.scale.x;
+  corpo.name = 'corpo'; ped.name = 'pedestal'; corpo.scale.setScalar(e);
+  const raiz = tronco.parent; for (const c of [...raiz.children]) if (c !== tronco) corpo.add(c);
+  tronco.scale.setScalar(e); ped.add(tronco); disc.scale.divideScalar(SCALE); disc.position.divideScalar(SCALE); ped.add(disc);
+  const alvo = C(.24, .3, 1.2, '#fff', 0, .6, 0); alvo.name = 'alvo'; alvo.visible = false; ped.add(alvo);
+  g.remove(model); g.add(corpo, ped); g.parent.userData.boneco = T3.boneco = true;
 }
 
 // retratos das 12 peças para os painéis, tirados dos próprios modelos
@@ -45,7 +68,7 @@ function makePortraits() {
   const sun = new THREE.DirectionalLight('#FFF1D6', 2.2); sun.position.set(2, 4, 5); s.add(sun);
   const k = new THREE.PerspectiveCamera(24, 1, .1, 30);
   for (const code of ['w', 'b'].flatMap(t => [...'pnbrqk'].map(p => t + p))) {
-    const o = makePiece(code); o.remove(o.getObjectByName('time')); o.children[0].rotation.y = code[1] === 'n' ? .75 : 0;
+    const o = makePiece(code); o.getObjectByName('time').removeFromParent(); o.getObjectByName('alvo')?.removeFromParent(); o.children[0].rotation.y = code[1] === 'n' ? .75 : 0;
     s.add(o); o.updateMatrixWorld(true); box.setFromObject(o); box.getCenter(c); box.getSize(z);
     const d = Math.max(z.x, z.y) * 2.75; k.position.set(c.x + d * .12, c.y + d * .16, c.z + d); k.lookAt(c);
     r.render(s, k); portraits[code] = r.domElement.toDataURL('image/png'); s.remove(o);
@@ -158,21 +181,26 @@ function loop(t) {
   cam.theta += (cam.tTheta - cam.theta) * .12;
   const r = cam.radius - zoom;
   camera.position.set(Math.sin(cam.theta) * Math.sin(cam.phi) * r, Math.cos(cam.phi) * r, Math.cos(cam.theta) * Math.sin(cam.phi) * r);
-  camera.lookAt(Math.sin(cam.theta) * .4, -.18, Math.cos(cam.theta) * .4);
+  mira.set(Math.sin(cam.theta) * .4, -.18, Math.cos(cam.theta) * .4);
+  if (lado && lado.peso > 0) { camera.position.lerp(lado.pos, lado.peso); mira.lerp(lado.olha, lado.peso); }
+  camera.lookAt(mira);
+  // na câmera de lado, a planta que ficaria na frente da cena some
+  for (const s of vasos) s.visible = !lado || lado.peso < .15 || s.userData.em.distanceTo(camera.position) > camera.position.distanceTo(mira);
   // animações
   for (let i = tweens.length - 1; i >= 0; i--) {
-    const tw = tweens[i], k = Math.min(1, (t - (tw.t0 ??= t)) / tw.dur);
+    const tw = tweens[i], k = T3.congela ?? Math.min(1, (t - (tw.t0 ??= t)) / tw.dur);
     tw.fn(k < 1 ? k : 1);
     if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
   }
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
-  idle(t);
+  idle(t, Math.min(.1, (t - antes) / 1000)); antes = t;
   renderer.render(scene,camera);
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.
-let zoom=0,lastFrame=0,interval=0,fx=new THREE.Group(),samples=[],lastVariant={};
+let lado=null,antes=0;const vasos=[];const mira=new THREE.Vector3();
+let zoom=0,lastFrame=0,interval=0,fx=new THREE.Group(),samples=[];
 const sat=x=>Math.min(1,Math.max(0,x)),wave=x=>Math.sin(Math.PI*sat(x));
 const ease=x=>x*x*(3-2*x);
 const unit=(color,x,y,z,w,h,d)=>mesh(G1('cube',()=>new THREE.BoxGeometry()),color,x,y,z,w,h,d);
@@ -190,11 +218,12 @@ Object.assign(table.material,{color:new THREE.Color('#bb7946'),bumpMap:wood,bump
 T3.grain=grain;
 for(let i=-7;i<=7;i++)scene.add(unit('#8b4c2b',0,-.418,i*1.45,26,.006,.015));
 for(const [x,z] of [[-5.6,-4.6],[5.7,4.7],[5.7,-5],[-6,4.8]]){
-  scene.add(C(.55,.36,.83,COL.terra,x,0,z),C(.58,.58,.13,COL.terraL,x,.4,z),C(.5,.5,.1,COL.soil,x,.43,z));
+  const vaso=new THREE.Group();vaso.userData.em=new THREE.Vector3(x,1,z);vasos.push(vaso);scene.add(vaso);
+  vaso.add(C(.55,.36,.83,COL.terra,x,0,z),C(.58,.58,.13,COL.terraL,x,.4,z),C(.5,.5,.1,COL.soil,x,.43,z));
   for(let j=0;j<12;j++){
     const a=j*2.4,r=.42+.15*(j%3);
     let leaf=S(.32,[COL.green,COL.greenD,'#82923b'][j%3],x+r*Math.sin(a),.98+.16*(j%4),z+r*Math.cos(a),.78,2.6,.26);
-    leaf.rotation.set(.7,a,0,'YXZ');scene.add(leaf);
+    leaf.rotation.set(.7,a,0,'YXZ');vaso.add(leaf);
   }
 }
 scene.add(C(.38,.29,.62,'#ffe7bd',3.5,-.1,-5.35),C(.32,.32,.01,'#4a2514',3.5,.216,-5.35),Tor(.18,.05,'#ffe7bd',3.88,-.06,-5.35));
@@ -202,10 +231,20 @@ for(let j=-5;j<=5;j++)scene.add(C(.13,.16,4,COL.terra,j*2,-.5,-9));
 scene.add(unit(COL.terraL,0,1.52,-9,22,.23,.33));
 scene.background=new THREE.Color('#9dd9ea')
 }
-function idle(t){
+function idle(t,dt){
 if(T3.checkMat)T3.checkMat.opacity=Clay.reduce?1:.82+.17*Math.sin(t/155);
 pieceObjs.forEach((o,i)=>{
   if(o.userData.anim)return;
+  const ator=atores.get(o);
+  if(ator){
+    if(Clay.reduce)return;
+    const sel=!Clay.lab&&i===G.sel,cor=o.userData.code[0],est=G.over?.win&&!Clay.lab?(G.over.win===cor?'venceu':'perdeu'):sel?'escolhida':'calma';
+    // escolhida, olha para o jogador e depois volta; no lance dos outros, acompanha com a cabeça
+    if(sel)ator.mem.desde??=t;else ator.mem.desde=null;
+    let olhar=null;const quem=sel&&t-ator.mem.desde<1500?camera.position:foco;
+    if(quem){const y=Math.atan2(quem.x-o.position.x,quem.z-o.position.z)-o.userData.yaw;olhar=Math.max(-68,Math.min(68,Math.atan2(Math.sin(y),Math.cos(y))*180/Math.PI))}
+    ator.b.aplica(paradaOnca(ator.mem,t,dt,i,olhar,est));return;
+  }
   const g=o.children[0],k=o.userData.code[1],sel=!Clay.lab&&i===G.sel;
   const a=Clay.reduce?0:Math.sin(t/460+i*3), phase=(Math.floor(t/3500)+i)%4;
   g.rotation.z=a*(sel?.09:phase===1?.024:.006);
@@ -278,7 +317,7 @@ tweens.push({dur:ms,fn(t){
       o.position.y+=1.49*Math.min(1,jump*1.52);
       if(target) o.position.addScaledVector(h,-.32*wave((t-.48)/.38));
       if(!engine&&t>=.3){engine=true;tone([75,109,155],.075,'sawtooth')}
-      if(!horn&&t>=.675){horn=true;tone(!Clay.lab&&inCheck(cur())?[424,424,424]:v===0?[424,424]:[424],.096,'square')}
+      if(!horn&&t>=.675){horn=true;tone([424,424],.13,'square')}
     }else{
       const jumps=key==='p'?Math.round(d):key==='q'?Math.ceil(d/2):1;
       o.position.y+=Math.abs(Math.sin(Math.PI*e*jumps))*({k:m.castle?1.5:.84,q:.51,p:.31,r:.025,b:.04}[key])*(.9+.1*v);
@@ -301,36 +340,98 @@ tweens.push({dur:ms,fn(t){
   if(m.promo)o.scale.setScalar(Math.max(.01,Math.abs(t*2-1)));
 },done(){o.position.copy(b);o.rotation.set(0,0,0);o.scale.setScalar(1);o.userData.anim=false;o.userData.riding=false;done()}});
 }
+// ---------- cena de uma peça com ossos ----------
+function cenaBoneco(o,from,to,m,v,done){
+const {b,corpo,ped,alt}=atores.get(o),g=o.children[0],yaw=o.userData.yaw,A=sqPos(from),B=sqPos(to),L=A.distanceTo(B);
+const casas=Math.max(Math.abs((from&7)-(to&7)),Math.abs((from>>3)-(to>>3))),cena=cenaOnca(L,casas,v%2,!!m.cap);
+const cine=Clay.mode==='cinematic',ritmo=cine?1.85:1,u=B.clone().sub(A).normalize(),rumo=Math.atan2(u.x,u.z);
+const volta=Math.atan2(Math.sin(rumo-yaw),Math.cos(rumo-yaw)),altura=alt*SCALE;
+const local=(x,z,out)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return out.set((x*c-z*s)/SCALE,0,(x*s+z*c)/SCALE)};
+o.position.copy(B);o.userData.anim=true;
+const velho=ped.clone();g.add(velho);const brota=e=>e<=0?0:e>=1?1:1+2.2*(e-1)**3+1.2*(e-1)**2;
+const aqui=new THREE.Vector3(),pe=(p,e)=>{p.visible=e>.01;p.position.y=-(1-e)*.36/SCALE;p.scale.y=.6+.4*Math.min(1.1,e)};
+const poe=t=>{
+  const q=cena.quadro(t),d=q.x-L;aqui.set(B.x+u.x*d,.02+q.y*altura,B.z+u.z*d);
+  local(u.x*d,u.z*d,corpo.position);corpo.position.y=q.y*alt;corpo.rotation.y=volta*q.vira+q.giro*Math.PI/180;
+  const a=q.esc,l=1/Math.sqrt(a);corpo.scale.set(alt*l,alt*a,alt*l);
+  if(cena.junto){velho.visible=false;ped.visible=true;ped.position.copy(corpo.position);ped.scale.set(l,a,l)}
+  else{local(-u.x*L,-u.z*L,velho.position);pe(velho,q.sai);pe(ped,brota(q.entra))}
+  b.aplica(q.pose);
+};
+const coroa=ensaiaCoroa(b,poe,cena.dur,altura);
+const ms=cena.dur*ritmo*1000,sopro=[];let ev=0;
+const poeira=(p,n=5,f=1)=>{if(!Clay.fx)return;for(let j=0;j<n;j++){const s=S(.075*f,'#ecd9ad',p.x,.05,p.z,1,.75,1);s.userData.r=s.scale.clone();s.castShadow=false;fx.add(s);const w=j*2.4+p.x*9;sopro.push({s,x:p.x,z:p.z,a:w,t:-1})}};
+const som=k=>k==='pulo'?tone([150,230],.05,'triangle'):k==='passo'?tone([118],.04,'triangle'):k==='pousa'?(tone([92],.09,'triangle'),setTimeout(()=>tone([1870,2240],.05,'sine'),70)):k==='golpe'?tone([210,120],.05,'square'):0;
+if(Clay.lab?Clay.lado:cine&&Clay.cine){
+  // câmera de lado: do lado do caminho que já está mais perto de quem olha
+  const meio=A.clone().lerp(B,.5),n=new THREE.Vector3(-u.z,0,u.x);if(n.dot(camera.position.clone().sub(meio))<0)n.negate();
+  const r=(3.1+L*.22)*Math.max(1,1/camera.aspect);lado={peso:0,pos:new THREE.Vector3(),olha:meio.clone(),meio,n,r};
+}
+const eu=lado;
+return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
+  const s=t*cena.dur;poe(s);coroa(s);foco=aqui;
+  while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
+  for(const p of sopro){if(p.t<0)p.t=s;const e=Math.min(1,(s-p.t)/.32);p.s.position.set(p.x+Math.sin(p.a)*.3*e,.05+.13*e,p.z+Math.cos(p.a)*.3*e);p.s.scale.copy(p.s.userData.r).multiplyScalar(Math.max(.001,Math.sin(Math.PI*Math.min(1,.25+e*.75))))}
+  if(import.meta.env?.DEV&&T3.perto&&eu){eu.peso=1;eu.olha.copy(aqui).setY(.5);eu.pos.copy(aqui).add(new THREE.Vector3(Math.abs(u.z)>.5?3.6:1.2,1.3,Math.abs(u.z)>.5?.6:3.4));return}
+  if(eu){eu.peso=ease(sat(t/.16))*ease(sat((1-t)/.14));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5);eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*.46)}
+},fim(){
+  velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
+  b.coroa.position.copy(b.coroaBase);b.coroa.rotation.set(0,0,0);b.aplica(SENTADA);atores.get(o).mem.v=null;o.userData.anim=false;if(lado===eu)lado=null;foco=null;done()
+}};
+}
+let foco=null;
+// rainha capturada: a coroa salta, quica no tabuleiro e some
+function coroaCai(c,dona,p,lado,ms,hit){
+  dona.updateMatrixWorld(true);fx.attach(c);const a=c.position.clone(),e=c.scale.x,chao=.05,fim=Math.min(1,hit+.42);
+  tweens.push({dur:ms,fn:t=>{
+    const u=sat((t-hit)/(fim-hit)),q=u<.5?u/.5:u<.8?(u-.5)/.3:(u-.8)/.2,y=u<.5?a.y+(chao-a.y)*q*q+.35*4*q*(1-q):chao+(u<.8?.28:.09)*4*q*(1-q);
+    c.position.set(a.x+lado*.42*u,y,a.z+.18*u);c.rotation.set(u*9*(1-u*.3),0,-lado*u*7);c.scale.setScalar(e*(1-ease(sat((u-.86)/.14)))+1e-4);
+  },done:()=>c.removeFromParent()});
+}
+// a mesma partida dá sempre a mesma variação, nos dois aparelhos, e nunca repete a anterior do mesmo tipo
+function variacao(moves,i){
+const tipo=m=>{const q=m.piece[1]==='q'&&proto[m.piece]?.userData.boneco;return m.piece+(q?porte(Math.max(Math.abs((m.from&7)-(m.to&7)),Math.abs((m.from>>3)-(m.to>>3)))):m.cap?.[1]||'-')};
+const eu=tipo(moves[i]);let n=0;for(let j=0;j<i;j++)if(tipo(moves[j])===eu)n++;
+return eu[1]==='q'?n%2:(n+moves[0].from+moves[0].to)%3
+}
+T3.animando=()=>tweens.length>0;
+// termina na hora a cena que estiver passando
+T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
 T3.render=function(anim,preview){
-tweens.length=0;fx.clear();zoom=0;pieceLayer.clear();pieceObjs.clear();
+tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
-const id=m&&m.piece[1]+(m.cap?.[1]||'-');
-let v=Clay.lab?Clay.variant:((lastVariant[id]??Math.floor(Math.random()*3))+1+Math.floor(Math.random()*2))%3;
-if(m)lastVariant[id]=v;
-const ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,cinematic:m.cap?2850:2150}[Clay.mode])/(preview?Clay.speed:1);
+const v=!m?0:preview?Clay.variant:variacao(G.moves,G.moves.length-1);
+let ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,cinematic:m.cap?2850:2150}[Clay.mode])/(preview?Clay.speed:1);
+let hit=.46,some=.28,golpe=null;
 st.bd.forEach((p,i)=>{
   if(!p)return;
   const o=makePiece(p);o.userData.sq=i;
   o.position.copy(sqPos(i));pieceLayer.add(o);pieceObjs.set(i,o);
   const step=anim?.find(pair=>pair[1]===i);
   if(step){
-    if(m.promo){const dog=makePiece(m.piece);dog.remove(dog.getObjectByName('time'));o.add(dog);o.children[0].visible=false;tweens.push({dur:ms,fn:k=>{dog.visible=k<.5;o.children[0].visible=k>=.5},done:()=>o.remove(dog)})}
-    moveActor(o,step[0],i,m,v,ms,()=>fx.clear());
+    if(m.promo){const dog=makePiece(m.piece);dog.getObjectByName('time').removeFromParent();o.add(dog);o.children[0].visible=false;tweens.push({dur:ms,fn:k=>{dog.visible=k<.5;o.children[0].visible=k>=.5},done:()=>o.remove(dog)})}
+    // peças com ossos têm cena própria; no competitivo e com movimento reduzido só deslizam
+    if(atores.has(o)&&!m.promo&&!Clay.reduce&&Clay.mode!=='competitive'){
+      const c=cenaBoneco(o,step[0],i,m,v,()=>fx.clear());ms=T3.duration=c.ms/(preview?Clay.speed:1);if(m.cap){hit=c.hit;some=.22/c.dur;golpe=c.rumo}
+      c.poe(0);tweens.push({dur:ms,fn:c.poe,done:c.fim});
+    }else moveActor(o,step[0],i,m,v,ms,()=>fx.clear());
   }
 });
 if(m){
-  if(Clay.mode==='cinematic'&&Clay.cine&&!Clay.reduce)tweens.push({dur:ms,fn:t=>zoom=.64*wave(t),done:()=>zoom=0});
+  if(Clay.mode==='cinematic'&&Clay.cine&&!Clay.reduce)tweens.push({dur:ms,fn:t=>zoom=lado?0:.64*wave(t),done:()=>zoom=0});
   if(m.cap){
     const victim=makePiece(m.cap),p=sqPos(m.ep?m.to+(m.piece[0]==='w'?8:-8):m.to);
-    pieceLayer.add(victim);victim.position.copy(p);
+    pieceLayer.add(victim);victim.position.copy(p);victim.userData.anim=true;
+    if(atores.has(victim)&&!Clay.reduce&&Clay.fx)coroaCai(atores.get(victim).b.coroa,victim,p,v===1?-1:1,ms,hit);
     tweens.push({dur:ms,fn:t=>{
-      const e=ease(sat((t-(Clay.reduce?.08:.46))/(Clay.reduce?.34:.28))),k=m.cap[1],sign=v===1?-1:1;
+      const e=ease(sat((t-(Clay.reduce?.08:hit))/(Clay.reduce?.34:some))),k=m.cap[1],sign=v===1?-1:1;
       victim.position.x=p.x+sign*e*({p:.75,n:.91,b:.24,q:.62,r:.15}[k]);
+      if(golpe){victim.position.set(p.x+golpe.x*.5*e-golpe.z*.55*sign*e,0,p.z+golpe.z*.5*e+golpe.x*.55*sign*e)}
       victim.position.y=p.y+wave(e)*({p:.25,n:.1,b:.34,q:.57,r:.08}[k]);
       victim.rotation.y=e*(k==='b'?6:2)*sign;victim.scale.setScalar(Math.max(.001,1-e));
-    },done:()=>pieceLayer.remove(victim)});
+    },done:()=>{solta(victim);pieceLayer.remove(victim)}});
   }
-  if(!Clay.reduce&&m.piece[1]!=='n')tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
+  if(!Clay.reduce&&m.piece[1]!=='n'&&!(m.piece[1]==='q'&&T3.boneco))tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
 }
 if(preview)hlLayer.clear();else T3.renderHL()
 };
@@ -377,6 +478,7 @@ T3.setSide = function (black) {
 T3.spin = () => { cam.tTheta += Math.PI; };
 T3.cam = cam;
 T3.PHI = PHI;
+if (import.meta.env?.DEV) T3.atorEm = i => { const o = pieceObjs.get(i), a = o && atores.get(o), p = sqPos(i); return !!a && o.position.distanceTo(p) < 1e-3 && a.corpo.position.length() < 1e-3 && a.ped.visible && a.ped.position.length() < 1e-3 && o.children[0].children.length === 2 && a.b.coroa.position.distanceTo(a.b.coroaBase) < 1e-3; };
 if (import.meta.env?.DEV) T3.yawOf = i => +pieceObjs.get(i).children[0].rotation.y.toFixed(3);
 T3.screenOf = (i, h = 0) => { camera.updateMatrixWorld(); const p = sqPos(i); p.y += h; p.project(camera); const rc = renderer.domElement.getBoundingClientRect(); return [rc.left + (p.x + 1) / 2 * rc.width, rc.top + (1 - p.y) / 2 * rc.height]; };
 
@@ -426,7 +528,8 @@ function bindPointer() {
   });
   const up = e => {
     pts.delete(e.pointerId);
-    if (down && !down.moved && pts.size === 0) { const sq = pick(e); if (sq >= 0) T3.onSquare(sq); }
+    if (down && !down.moved && pts.size === 0) { if (tweens.length) { T3.pula(); T3.onSkip?.(); }
+      const sq = pick(e); if (sq >= 0) T3.onSquare(sq); }
     if (pts.size === 0) down = null;
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); down = null; });

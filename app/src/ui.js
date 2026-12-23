@@ -39,7 +39,7 @@ export function hud(){
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();
  $('directLab').disabled=$('labOpen').disabled=Clay.lab||G.thinking||G.mode==='online';
- $('replay').disabled=Clay.lab||!G.moves.length||G.thinking||G.mode==='online'||Clay.mode==='competitive';
+ $('again').disabled=$('replay').disabled=Clay.lab||!G.moves.length||G.thinking||G.mode==='online'||Clay.mode==='competitive';
 }
 const names={n:'Motoboy',p:'Caramelo',b:'Planta',r:'Filtro',q:'Onça',k:'Arara'};
 const examples={n:'b1c3',p:'e2e4',b:'c1g5',r:'a1a6',q:'d1h5',k:'e1e2',K:'e1g1',Q:'e1c1',ep:'e5d6',promo:'e7e8'};
@@ -81,20 +81,21 @@ export function boot(){
  function example(){
   const s=examples[$('special').value||$('actor').value];$('origin').value=s.slice(0,2);$('dest').value=s.slice(2);$('victim').value=''
  }
+ $('dist').onchange=()=>{if($('dist').value&&$('actor').value==='q'){$('special').value='';$('origin').value='d1';$('dest').value=$('dist').value;preview()}};
  $('victim').onchange=()=>{if($('actor').value==='p'&&!$('special').value)$('dest').value=$('victim').value?'d3':'e4'};
  $('tip').onclick=()=>{
   if(!canHumanMove()||G.mode!=='cpu'||Clay.mode==='competitive')return;
   const m=bestMove(cur(),2);if(!m)return;
   G.sel=m.from;renderHL();$('statusSub').textContent='Sugestão · '+sqName(m.from)+' → '+sqName(m.to)
  };
- $('replay').onclick=()=>{$('settings').close();T3.render(steps(G.moves.at(-1)))};
+ $('replay').onclick=$('again').onclick=()=>{$('settings').close();T3.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+T3.duration};
  $('camera').onclick=()=>{T3.resetView();T3.setSide(G.flipped);T3.cam.phi=Clay.top?T3.PHI:.06;Clay.top=!Clay.top};
  for(const id of ['mode','reduce','cine','fx','audio','haptic']){
   const el=$(id);if(id==='mode')el.value=Clay.mode;else el.checked=Clay[id];
   el.onchange=()=>{Clay[id]=id==='mode'?el.value:el.checked;hud();renderSide();if(Clay.mode==='competitive')T3.resetView()}
  }
- $('view').onchange=()=>{T3.resetView();T3.cam.phi=+$('view').value};
- $('studio').onchange=e=>{if(!['origin','dest'].includes(e.target.id))preview()};
+ $('view').onchange=()=>{Clay.lado=$('view').value==='lado';T3.resetView();if(!Clay.lado)T3.cam.phi=+$('view').value};
+ $('studio').onchange=e=>{if(!['origin','dest','dist'].includes(e.target.id))preview()};
  document.addEventListener('pointerdown',wakeAudio);
  setInterval(tick,100);window.addEventListener('pagehide',save)
 }

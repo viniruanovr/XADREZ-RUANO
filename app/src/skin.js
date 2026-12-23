@@ -2,6 +2,7 @@
 // Trocar de tema (Golden City, parceiros) é só apontar para outra pasta.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as clonaBoneco } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export const SKIN = { id: null, nome: '', models: {} };
 const base = import.meta.env.BASE_URL + 'skins/';
@@ -26,8 +27,8 @@ export async function loadSkin(id, onProgress = () => {}) {
       const [g, w, b, n] = await Promise.all([
         gltf.loadAsync(dir + p.arquivo + '.glb'), map(p.arquivo + '.webp', true), map(p.arquivo + '-verde.webp', true), map(p.arquivo + '-n.webp')
       ]);
-      const mat = m => new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalMapType: THREE.ObjectSpaceNormalMap, roughness: .82, metalness: 0 });
-      models[key] = { scene: g.scene, altura: p.altura, mats: { w: mat(w), b: mat(b) } };
+      const mat = m => new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalMapType: p.boneco ? THREE.TangentSpaceNormalMap : THREE.ObjectSpaceNormalMap, roughness: .82, metalness: 0 });
+      models[key] = { scene: g.scene, altura: p.altura, boneco: p.boneco, mats: { w: mat(w), b: mat(b) } };
     } catch (e) { console.warn('modelo não carregou:', key, e); }
     onProgress(++done / list.length);
   }));
@@ -38,8 +39,9 @@ export async function loadSkin(id, onProgress = () => {}) {
 export function skinPiece(code) {
   const m = SKIN.models[code[1]];
   if (!m) return null;
-  const g = m.scene.clone();
-  g.traverse(o => { if (o.isMesh) { o.material = m.mats[code[0]]; o.castShadow = o.receiveShadow = true; } });
+  const g = m.boneco ? clonaBoneco(m.scene) : m.scene.clone();
+  g.userData.boneco = m.boneco;
+  g.traverse(o => { if (o.isMesh) { o.material = m.mats[code[0]]; o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
   g.scale.multiplyScalar(m.altura);
   return g;
 }

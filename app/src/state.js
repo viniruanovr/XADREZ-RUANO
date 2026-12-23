@@ -13,7 +13,7 @@ export const cur = () => G.states[G.states.length - 1];
 
 // ajustes de animação, som e estúdio
 export const Clay = {
-  mode: 'casual', variant: 0, speed: 1, lab: false, fx: true, audio: true, cine: true, top: false,
+  mode: 'casual', variant: 0, speed: 1, lab: false, fx: true, audio: true, cine: true, top: false, lado: false,
   reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, haptic: false
 };
 

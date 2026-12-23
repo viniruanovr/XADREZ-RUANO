@@ -139,13 +139,15 @@ function maybeCpu() {
   const token = ++S.cpuToken, st = cur(), t0 = performance.now();
   const finish = m => {
     if (token !== S.cpuToken) return;
-    const wait = Math.max(S.pauseUntil-performance.now()+100, 450 - (performance.now() - t0));
-    setTimeout(() => {
+    const joga = () => {
       if (token !== S.cpuToken) return;
+      // espera a cena acabar; se o jogador pulou a cena, joga logo
+      if (performance.now() < Math.max(S.pauseUntil + 100, t0 + 450)) { setTimeout(joga, 50); return; }
       G.thinking = false;
       const real = legalMoves(cur()).find(x => x.from === m.from && x.to === m.to && (x.promo || null) === (m.promo || null));
       if (real) doMove(real, true); else renderSide();
-    }, wait);
+    };
+    joga();
   };
   if (worker) { worker.onmessage = e => finish(e.data); worker.onerror = () => { worker = null; finish(bestMove(st, G.level)); }; worker.postMessage({ st, level: G.level }); }
   else setTimeout(() => finish(bestMove(st, G.level)), 30);
@@ -163,6 +165,9 @@ T3.onSquare = sq => {
     if(G.sel>=0)tone(({n:[820,1090],p:[514,349],b:[587],q:[98],r:[755],k:[984,790]})[p[1]],.055,'sine'); renderHL(); }
   else { G.sel = -1; renderHL(); }
 };
+
+// tocar no tabuleiro durante uma cena pula a cena
+T3.onSkip = () => { S.pauseUntil = Math.min(S.pauseUntil, performance.now()); };
 
 // ---------- controles ----------
 function newGame() {
