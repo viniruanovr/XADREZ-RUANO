@@ -7,7 +7,7 @@ export const $ = id => document.getElementById(id);
 export const G = {
   states: [initialState()], moves: [], sans: [], keys: [],
   mode: 'cpu', human: 'w', level: 2, flipped: false,
-  sel: -1, over: null, thinking: false, sound: true, viewEnd: false, conn: null, room: null
+  sel: -1, over: null, thinking: false, sound: true, viewEnd: false, sala: null, room: null, partida: 0
 };
 export const cur = () => G.states[G.states.length - 1];
 

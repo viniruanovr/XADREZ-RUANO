@@ -33,3 +33,11 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 2. Se a peça corre, `python tools/articular/corrida.py alta.glb basecolor.jpg saida` faz o corpo de corrida em pé, com a cabeça e as cores da escultura (precisa de scikit-image). O caramelo usa `caramelo.py` e `caramelo_corrida.py`. O motoboy usa só `motoboy.py`: a mesma escultura, com as rodas, o piloto, o capacete e a mochila soltos. Parada, a peça é sempre a escultura original. Torre, bispo e rei usam `torre.py`, `bispo.py` e `rei.py`; as asas abertas da arara não existem na escultura e são modeladas pena por pena em `rei.py`. O ritmo do galope, do pescoço e da cabeça foi medido na corrida do gato do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (animações CC0, livres para uso comercial); os números estão em `GALOPE`, em `src/quadrupede.js`.
 3. No `skin.json`, a peça leva `"boneco"` e `"corrida"`. As cenas ficam em `src/onca-cena.js` e são testadas em `tests/`.
 4. Para ver as poses: `npm run dev` e abrir `/tools/articular/poses.html` e `/tools/articular/ver.html`; para a peça parada ao longo do tempo, `/tools/articular/parada.html`.
+
+## Multiplayer e app instalado
+
+- `src/online.js`: a sala. Os dois aparelhos trocam a partida inteira por vários caminhos ao mesmo tempo: direto (PeerJS/WebRTC) e reserva. Recado repetido ou perdido não atrapalha; quem caiu se acerta quando volta. A partida fica guardada no aparelho por 3 dias ("Voltar à partida online").
+- `src/rele.js`: a reserva, por dois servidores MQTT públicos (EMQX e HiveMQ), para quando a ligação direta não passa (comum no 4G). Tudo cifrado com chave tirada do código da sala. São servidores de teste: antes do lançamento, trocar por um próprio.
+- `VITE_PEER` e `VITE_RELES` (JSON) trocam os servidores na hora do build.
+- `src/aparelho.js`: instalar, atualizar e manter a tela acesa. A versão nova baixa sozinha; troca no menu, e no meio da partida só avisa. `public/troca.js` passa quem tinha a versão antiga para a nova.
+- Android: o app é o próprio site instalado pelo Chrome. APK fora da loja exige desenvolvedor verificado no Brasil desde 30/09/2026.

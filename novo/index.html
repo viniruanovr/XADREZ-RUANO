@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Xadrez Brazilian Core</title>
+<title>Xadrezim</title>
 <meta name="theme-color" content="#f8e9cc">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="description" content="Xadrez online em 3D com peças de barro popular brasileiro: arara-azul, onça-pintada, espada-de-são-jorge, motoboy, filtro de barro e caramelo.">
-  <script type="module" crossorigin src="./assets/index-BnKB5slW.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B1cAnwxO.css">
-<link rel="manifest" href="./manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="./registerSW.js"></script></head>
+  <script type="module" crossorigin src="./assets/index-Bhw95ZqH.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DaMblnaY.css">
+<link rel="manifest" href="./manifest.webmanifest"></head>
 <body>
 <div id="loading">Montando o tabuleiro<i><b id="loadBar"></b></i></div>
 <dialog id="settings"><form method="dialog"><button style="float:right">Fechar</button><h2>Ajustes</h2></form>
@@ -37,8 +37,8 @@
 <div class="wrap">
  <header><button id="back" aria-label="Voltar ao menu">‹</button>
   <div class="flag"><i style="background:#F2C230"></i><i style="background:#12994A"></i><i style="background:#C2643A"></i></div>
-  <h1>Xadrez <span>Brazilian Core</span></h1>
-  <div class="sub">Xadrez de barro brasileiro</div>
+  <h1>Xadrezim</h1>
+  <div class="sub">Brazilian Core</div>
  <button id="config" aria-label="Configurações">⚙</button></header>
 
  <div class="player" id="upper"></div><div class="boardWrap" id="boardWrap">
@@ -85,8 +85,9 @@
 </div>
 
 <div class="modal" id="startModal"><div class="card" style="max-width:540px">
- <h1 style="margin:0;font-size:36px">Xadrez <span style="color:var(--terra)">Brazilian Core</span></h1>
- <div class="sub">Xadrez de barro brasileiro</div>
+ <h1 style="margin:0;font-size:40px;color:#194b2a">Xadrezim</h1>
+ <div class="sub">Bora jogar um Xadrezim? Coleção Brazilian Core</div>
+ <button class="btn amar" id="voltaSala" style="margin-top:14px" hidden></button>
 
  <button id="directLab" style="margin:14px 6px 0">Estúdio 3D</button><button id="resume" style="margin-top:14px">Ver tabuleiro</button><div id="startHome" style="margin-top:18px">
   <div class="row" style="justify-content:center;gap:14px">
@@ -94,6 +95,8 @@
    <button class="btn amar" id="goMulti" style="font-size:18px;padding:14px 22px">Multiplayer</button>
   </div>
   <div class="sub" style="margin-top:12px">Solo: você contra o computador. Multiplayer: jogue com um amigo pelo link.</div>
+  <div style="margin-top:14px"><button class="btn" id="instala" hidden>Instalar neste aparelho</button><div id="instalaDica" class="sub" style="margin-top:6px"></div></div>
+  <button id="versao" title="Tocar para procurar atualização"></button>
  </div>
 
  <div id="startSolo" style="display:none;margin-top:16px;text-align:left">
@@ -128,6 +131,8 @@
   <div class="row" style="justify-content:center"><button class="btn" data-back>Voltar</button></div>
  </div>
 </div></div>
+
+<button id="novaVersao" hidden>Versão nova pronta. Toque para atualizar</button>
 
 <div class="modal" id="promoModal"><div class="card">
  <h2 style="margin:0">Promover o caramelo</h2>

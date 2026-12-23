@@ -32,7 +32,7 @@ function clocks(){
 export function hud(){
  for(const id of ['upper','lower']){
   const c=id==='upper'?opp(G.human):G.human;
-  const name=c===G.human?'Você':G.mode==='cpu'?'Computador':'Visitante';
+  const name=c===G.human?'Você':G.mode==='cpu'?'Computador':'Seu amigo';
   const caps=G.moves.filter(m=>m.cap&&m.piece[0]===c).map(m=>useSvg(m.cap)).join('');
   $(id).innerHTML=useSvg(c+'k')+'<div><strong>'+name+'</strong> · '+TEAM_NAME[c]+'<section>'+caps+'</section></div><b id="time'+c+'"></b>';
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
