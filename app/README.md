@@ -8,7 +8,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 
 ## Caminho
 1. **Site instalável (agora).** Three.js + Vite, com instalação pelo navegador e jogo solo sem internet.
-2. **Jogo fechado.** Bispo e torre finais, animações próprias das peças novas, teste em celulares reais, multiplayer com servidor próprio.
+2. **Jogo fechado.** Animações próprias das peças novas, teste em celulares reais, multiplayer com servidor próprio.
 3. **App Android e iOS.** O mesmo código empacotado com Capacitor.
 4. **Outras plataformas.** Computador (Steam) com Electron ou Tauri; consoles só se o jogo provar público.
 5. **Skins.** Golden City e parceiros entram como pastas novas em `public/skins`.
