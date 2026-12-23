@@ -385,7 +385,7 @@ if(coadjuvante);else if(Clay.lab?Clay.lado:Clay.mode==='cinematic'&&Clay.cine){
   // câmera de lado: do lado do caminho que já está mais perto de quem olha
   const meio=A.clone().lerp(B,.5),n=new THREE.Vector3(-u.z,0,u.x);if(n.dot(camera.position.clone().sub(meio))<0)n.negate();
   const r=(3.1+L*.22)*Math.max(1,1/camera.aspect);
-  lado={peso:0,pos:new THREE.Vector3(),olha:meio.clone(),meio,n,r};
+  lado={peso:0,pos:new THREE.Vector3(),olha:meio.clone(),meio,n,r,de:emenda()};
 }
 const eu=lado;
 // peças no meio do caminho entre a câmera e a cena: sobe para olhar por cima delas
@@ -394,12 +394,22 @@ const altoCamera=()=>{
   for(const e of [0,.5,1])for(const c of pieceLayer.children){if(c===o)continue;w.copy(c.position).sub(A).addScaledVector(u,-L*e);const d=w.dot(n);if(d>.45&&d<r&&Math.abs(w.dot(u))<.55)tapa++}
   return .46+Math.min(.5,tapa*.13)
 };
-return {aqui,poeira,fim(){if(coadjuvante)return;if(lado===eu)lado=null;foco=null;latem=false},segue(s,t){
+return {aqui,poeira,fim(){if(coadjuvante)return;if(lado===eu&&!resta)lado=null;foco=null;latem=false},segue(s,t){
   if(!coadjuvante)foco=aqui;
   for(const p of sopro){if(p.t<0)p.t=s;const e=Math.min(1,(s-p.t)/.32);p.s.position.set(p.x+Math.sin(p.a)*.3*e,.05+.13*e,p.z+Math.cos(p.a)*.3*e);p.s.scale.copy(p.s.userData.r).multiplyScalar(Math.max(.001,Math.sin(Math.PI*Math.min(1,.25+e*.75))))}
   if(import.meta.env?.DEV&&T3.perto&&eu){eu.peso=1;eu.olha.copy(aqui).setY(.5+.7*aqui.y);eu.pos.copy(aqui).add(Array.isArray(T3.perto)?new THREE.Vector3(...T3.perto):new THREE.Vector3(Math.abs(u.z)>.5?3.6:1.2,1.3,Math.abs(u.z)>.5?.6:3.4));return}
-  if(eu){if(t>0)eu.sobe??=altoCamera();eu.peso=ease(sat(t/.16))*ease(sat((1-t)/.14));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5+.4*Math.max(0,aqui.y-.1));eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*(eu.sobe??.46))}
+  if(eu){if(t>0)eu.sobe??=altoCamera();eu.peso=(eu.de?1:ease(sat(t/.16)))*(resta?1:ease(sat((1-t)/.14)));eu.olha.copy(eu.meio).lerp(aqui,.7).setY(.5+.4*Math.max(0,aqui.y-.1));eu.pos.copy(eu.olha).addScaledVector(eu.n,eu.r).setY(.9+eu.r*(eu.sobe??.46));parteDe(eu,t)}
 }};
+}
+// cenas seguidas (lance, promoção, xeque): a câmera vai direto de uma para a outra em vez de voltar ao tabuleiro
+let resta=0;
+const emenda=()=>lado?.peso>.5?{pos:lado.pos.clone(),olha:lado.olha.clone()}:null;
+function parteDe(eu,t){if(!eu.de)return;const k=1-ease(sat(t/.24));eu.pos.lerp(eu.de.pos,k);eu.olha.lerp(eu.de.olha,k)}
+// câmera de cinema parada num ponto, vista do lado de quem olha; fora do cinema não faz nada
+function plano(alvo,r,alto){
+  if(Clay.mode!=='cinematic'||!Clay.cine||Clay.lab)return()=>{};
+  const d=camera.position.clone().sub(alvo).setY(0).normalize(),longe=r*Math.max(1,1/camera.aspect),eu=lado={peso:0,pos:new THREE.Vector3(),olha:new THREE.Vector3(),de:emenda()};
+  return t=>{if(t>=1){if(lado===eu&&!resta)lado=null;return}eu.peso=(eu.de?1:ease(sat(t/.2)))*(resta?1:ease(sat((1-t)/.16)));eu.olha.copy(alvo).setY(alto);eu.pos.copy(alvo).addScaledVector(d,longe).setY(alto+longe*.48);parteDe(eu,t)};
 }
 const EIXOY=new THREE.Vector3(0,1,0);
 // ---------- cena de uma peça com ossos ----------
@@ -538,8 +548,8 @@ function coroaRola(o,ator,t){
 // promoção: medalha no peito, rodopio e a peça escolhida
 function promocao(cao,nova,fim){
   const p=nova.position,y=p.y,m=medalha(),lista=Array.from({length:34},(_,i)=>{const a=i*2.4;return{tipo:i%3?'fagulha':'poeira',t:.60+.006*i,vida:.55,p:[0,.45,0],v:[(1.1+acaso(i))*Math.cos(a),1.5+1.6*acaso(i+9),(1.1+acaso(i+4))*Math.sin(a)],g:5,r:.03+.03*acaso(i+2)}}),chuva=particulas(lista,p,0);
-  fx.add(m,chuva.grupo);m.scale.setScalar(.001);const sons=[[0,'late'],[.24,'coroa'],[.40,'medalha'],[1.06,'pousa']];let n=0;cao.userData.anim=true;
-  tweens.push({dur:DURA*1000,fn:t=>{const s=t*DURA;promove(cao,nova,m,nova.userData.yaw,y,t<1?s:DURA);chuva.anda(s);while(n<sons.length&&s>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}},done(){chuva.fim();solta(cao);cao.removeFromParent();nova.visible=true;nova.position.y=y;nova.userData.anim=false;fx.clear();fim()}});
+  fx.add(m,chuva.grupo);m.scale.setScalar(.001);const sons=[[0,'late'],[.24,'coroa'],[.40,'medalha'],[1.06,'pousa']];let n=0;cao.userData.anim=true;const filma=plano(p.clone(),3.0,.85);
+  tweens.push({dur:DURA*1000,fn:t=>{const s=t*DURA;filma(t);promove(cao,nova,m,nova.userData.yaw,y,t<1?s:DURA);chuva.anda(s);while(n<sons.length&&s>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}},done(){chuva.fim();solta(cao);cao.removeFromParent();nova.visible=true;nova.position.y=y;nova.userData.anim=false;fx.clear();fim()}});
 }
 // xeque: quem ameaça mostra a que veio e a arara se assusta. A onça ruge de longe; colada no rei, dá o bote e ele escapa voando
 const SONS_XEQUE={p:[[.18,'late'],[.36,'late']],n:[[.16,'bi'],[.34,'bi']],b:[[.2,'corte']],r:[[.2,'jato']],q:[[.16,'ruge']],k:[]};
@@ -553,9 +563,9 @@ function ameaca(o,de,rei){
   }
   const ms=dur*1000;
   return{ms,anda:fim=>{
-    const aneis=k==='q'?[0,1,2].map(onda):[],u=B.clone().sub(A).normalize(),sons=SONS_XEQUE[k];let n=0,m=2;const junta=()=>{if(!--m){fx.clear();fim()}};fx.add(...aneis);if(k==='q')o.userData.anim=true;foco=B.clone().setY(.6);const eu=foco;
+    const aneis=k==='q'?[0,1,2].map(onda):[],u=B.clone().sub(A).normalize(),sons=SONS_XEQUE[k];let n=0,m=2;const junta=()=>{if(!--m){fx.clear();fim()}};fx.add(...aneis);if(k==='q')o.userData.anim=true;foco=B.clone().setY(.6);const eu=foco,filma=plano(A.clone().lerp(B,.6),2.8+A.distanceTo(B)*.42,.7);
     tweens.push({dur:ms,fn:t=>{
-      const s=t*dur;if(k==='q')encara(a,t,vira);
+      const s=t*dur;filma(t);if(k==='q')encara(a,t,vira);
       else{const h=Math.abs(Math.sin(Math.PI*2*sat((t-.16)/.5)));o.position.copy(A).setY(A.y+.09*h);const i=.10*wave((t-.05)/.8);o.rotation.set(u.z*i,0,-u.x*i)}
       aneis.forEach((x,j)=>{const w=(s-.16-j*.12)/.42;x.visible=w>0&&w<1;if(!x.visible)return;x.position.lerpVectors(A,B,.12+.8*w).setY(.95+.12*w);x.rotation.y=Math.atan2(u.x,u.z);x.scale.setScalar(.10+.32*w);x.material.opacity=.85*(1-w)});
       while(n<sons.length&&s>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}
@@ -576,7 +586,7 @@ T3.animando=()=>tweens.length>0;
 // termina na hora a cena que estiver passando
 T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
 T3.render=function(anim,preview){
-tweens.length=0;fx.clear();zoom=0;lado=null;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
+tweens.length=0;fx.clear();zoom=0;lado=null;resta=0;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
 const v=!m?0:preview?Clay.variant:variacao(G.moves,G.moves.length-1);
 // encontro próprio desta dupla; na variação do meio fica a saída comum da peça
@@ -585,7 +595,7 @@ let ms=T3.duration=!m?0:Clay.reduce?125:({competitive:240,casual:m.cap?1120:850,
 passa=m?m.piece:null;
 let hit=.46,some=.28,golpe=null,seg=1,dois=0,faltam=anim?.length||1;
 // cenas curtas depois do lance: promoção e xeque, uma de cada vez
-const depois=[],continua=()=>depois.shift()?.(continua),limpa=()=>{if(!--faltam){fx.clear();continua()}},rica=m&&Clay.fx&&!Clay.reduce&&Clay.mode!=='competitive';
+const depois=[],continua=()=>{const f=depois.shift();resta=depois.length;f?.(continua)},limpa=()=>{if(!--faltam){fx.clear();continua()}},rica=m&&Clay.fx&&!Clay.reduce&&Clay.mode!=='competitive';
 st.bd.forEach((p,i)=>{
   if(!p)return;
   const o=makePiece(p);o.userData.sq=i;
@@ -634,6 +644,7 @@ if(m){
   }
   const xeque=rica&&inCheck(st)&&legalMoves(st).length&&st.bd.indexOf(st.turn+'k');
   if(xeque>=0&&xeque!==false&&pieceObjs.get(m.to)){const c=ameaca(pieceObjs.get(m.to),m.to,xeque);depois.push(c.anda);T3.duration+=c.ms}
+  resta=depois.length;
   if(!Clay.reduce&&m.piece[1]!=='n'&&!proto[m.piece]?.userData.boneco)tone(({p:[610,430],k:[870,1140],q:[99,62],b:[523,659],r:[700,940]})[m.piece[1]],.065,'triangle')
 }
 if(preview)hlLayer.clear();else T3.renderHL()
