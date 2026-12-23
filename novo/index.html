@@ -4,24 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Xadrezim</title>
-<meta name="theme-color" content="#f8e9cc">
+<meta name="theme-color" content="#17543a">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="description" content="Xadrez online em 3D com peças de barro popular brasileiro: arara-azul, onça-pintada, espada-de-são-jorge, motoboy, filtro de barro e caramelo.">
-  <script type="module" crossorigin src="./assets/index-BQWGc2av.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-XIRoBB3s.css">
+  <script type="module" crossorigin src="./assets/index-B9bTko8Z.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CocM74Sc.css">
 <link rel="manifest" href="./manifest.webmanifest"></head>
 <body>
-<div id="loading">Montando o tabuleiro<i><b id="loadBar"></b></i><button id="ja2d" hidden>Jogar já no 2D</button></div>
-<dialog id="settings"><form method="dialog"><button style="float:right">Fechar</button><h2>Ajustes</h2></form>
-<label>Ritmo<select id="mode"><option value="casual">Casual</option><option value="cinematic">Cinematográfico</option><option value="competitive">Competitivo</option></select></label>
-<label><input type="checkbox" id="reduce"> Reduzir movimentos</label>
-<label><input type="checkbox" id="cine"> Câmera cinematográfica</label>
-<label><input type="checkbox" id="fx"> Efeitos e impactos</label>
-<label><input type="checkbox" id="audio"> Sons dos personagens</label>
-<label><input type="checkbox" id="haptic"> Vibração, se disponível</label>
-<label><input type="checkbox" id="livre"> Câmera livre no 3D (arrastar fora das peças gira, pinça aproxima)</label>
-<button id="replay">Rever lance</button> <button id="labOpen">Estúdio 3D</button></dialog>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.6v4.8M9 14.6v4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-luz" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.3 1 2.2h5.2c0-.9.4-1.7 1-2.2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-volta" viewBox="0 0 24 24"><path d="M9 6L4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-rever" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4.5H9M10.5 9v6l4.5-3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-vira" viewBox="0 0 24 24"><path d="M7 4v14M3.5 14.5L7 18l3.5-3.5M17 20V6M13.5 9.5L17 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-som" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-mudo" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-nova" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-gE" viewBox="0 0 24 24"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 4 13.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-gD" viewBox="0 0 24 24"><path d="M20 5v5h-5M19.4 10A8 8 0 1 0 20 13.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-mira" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-fecha" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-um" viewBox="0 0 24 24"><path d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20.5c0-4 3-6.5 7-6.5s7 2.5 7 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-dois" viewBox="0 0 24 24"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 19.5c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5M15.5 4.3a3.5 3.5 0 0 1 0 6.4M17.5 14.3c2.2.8 3.5 2.6 3.5 5.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="i-quem" viewBox="0 0 24 24"><path d="M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 4h16v16H4zM7.5 20c.5-2.8 2.2-4 4.5-4s4 1.2 4.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<div id="loading" hidden><b>Montando o tabuleiro</b><i><b id="loadBar"></b></i><button id="ja2d" class="btn amar">Jogar já no 2D</button></div>
+
+<dialog id="settings" class="folha"><form method="dialog"><h2>Ajustes</h2><button class="redondo" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg></button></form>
+<div class="rolagem">
+<h3>Ritmo das cenas</h3><div class="opts " data-para="mode" role="radiogroup"><button type="button" role="radio" data-v="casual">Casual</button><button type="button" role="radio" data-v="cinematic">Cinema</button><button type="button" role="radio" data-v="competitive">Rápido</button></div>
+<select id="mode" hidden><option value="casual">Casual</option><option value="cinematic">Cinematográfico</option><option value="competitive">Competitivo</option></select>
+<h3>Qualidade do 3D</h3><div class="opts " data-para="qualidade" role="radiogroup"><button type="button" role="radio" data-v="auto">Automática</button><button type="button" role="radio" data-v="alta">Alta</button><button type="button" role="radio" data-v="media">Média</button><button type="button" role="radio" data-v="leve">Leve</button></div>
+<select id="qualidade" hidden><option value="auto"></option><option value="alta"></option><option value="media"></option><option value="leve"></option></select>
+<label class="chave"><span>Som</span><input type="checkbox" id="som"><i></i></label><label class="chave"><span>Vozes e barulhos das peças</span><input type="checkbox" id="audio"><i></i></label><label class="chave"><span>Vibração<small>Se o aparelho tiver</small></span><input type="checkbox" id="haptic"><i></i></label><label class="chave"><span>Efeitos e partículas</span><input type="checkbox" id="fx"><i></i></label><label class="chave"><span>Câmera acompanha a cena</span><input type="checkbox" id="cine"><i></i></label><label class="chave"><span>Menos movimento</span><input type="checkbox" id="reduce"><i></i></label><label class="chave"><span>Câmera livre no 3D<small>Arrastar fora das peças gira; pinça aproxima</small></span><input type="checkbox" id="livre"><i></i></label>
+<div class="row"><button id="replay" class="btn">Rever lance</button><button id="labOpen" class="btn">Estúdio 3D</button></div>
+</div></dialog>
+
+<dialog id="quem" class="folha"><form method="dialog"><h2>As peças</h2><button class="redondo" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg></button></form><div class="rolagem" id="legend"></div></dialog>
+
 <div id="studio" hidden><strong>Estúdio de animação</strong> <button id="exit">Voltar</button>
 <div class="grid">
 <label>Atacante<select id="actor"></select></label><label>Alvo<select id="victim"></select></label>
@@ -35,122 +40,55 @@
 <label><input type="checkbox" id="repeat"> Repetir</label></div>
 <button id="play">Reproduzir</button> <button id="labSound">Som e efeitos</button><div id="note"></div></div>
 
-<div class="wrap">
- <header><button id="back" aria-label="Voltar ao menu">‹</button>
-  <div class="flag"><i style="background:#F2C230"></i><i style="background:#12994A"></i><i style="background:#C2643A"></i></div>
-  <h1>Xadrezim</h1>
-  <div class="sub">Brazilian Core</div>
- <div class="visoes" role="group" aria-label="Visão do tabuleiro"><button id="visao3" aria-pressed="true">3D</button><button id="visao2" aria-pressed="false">2D</button></div>
- <button id="config" aria-label="Configurações">⚙</button></header>
+<main class="partida">
+ <header class="barra"><button id="back" class="redondo" aria-label="Voltar ao menu"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg></button><h1>Xadrezim</h1>
+  <div class="visoes" role="group" aria-label="Visão do tabuleiro"><button id="visao3" aria-pressed="true">3D</button><button id="visao2" aria-pressed="false">2D</button></div>
+  <button id="config" class="redondo" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajuste"/></svg></button></header>
+ <div class="player" id="upper"></div>
+ <div class="boardWrap" id="boardWrap"><div id="stage" class="stage"></div>
+  <div class="giros"><button id="giraE" class="redondo" aria-label="Girar para a esquerda" title="Girar para a esquerda"><svg class="ic" aria-hidden="true"><use href="#i-gE"/></svg></button><button id="centra" class="redondo" aria-label="Voltar para o meu lado" title="Voltar para o meu lado"><svg class="ic" aria-hidden="true"><use href="#i-mira"/></svg></button><button id="giraD" class="redondo" aria-label="Girar para a direita" title="Girar para a direita"><svg class="ic" aria-hidden="true"><use href="#i-gD"/></svg></button></div></div>
+ <div class="player" id="lower"></div>
+ <div class="vez" id="status" aria-live="polite"><i id="turnTok"></i><div><b id="statusTxt">Vez do Amarelo</b><small id="statusSub">Partida nova</small></div><span class="thinking" id="thinking"><i></i><i></i><i></i></span><div id="roomBox"></div></div>
+ <div class="moves" id="moves" aria-label="Lances"></div>
+ <nav class="acoes"><button id="newBtn" title="Nova partida"><svg class="ic" aria-hidden="true"><use href="#i-nova"/></svg><span>Nova</span></button><button id="tip" title="Sugerir um lance"><svg class="ic" aria-hidden="true"><use href="#i-luz"/></svg><span>Dica</span></button><button id="undoBtn" title="Desfazer (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-volta"/></svg><span>Desfazer</span></button><button id="again" title="Rever o último lance"><svg class="ic" aria-hidden="true"><use href="#i-rever"/></svg><span>Rever</span></button><button id="flipBtn" title="Virar o tabuleiro (F)"><svg class="ic" aria-hidden="true"><use href="#i-vira"/></svg><span>Virar</span></button><button id="sndBtn" title="Ligar ou desligar o som"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg><span>Som</span></button></nav>
+</main>
 
- <div class="player" id="upper"></div><div class="boardWrap" id="boardWrap">
-  <div id="stage" class="stage"></div>
-  <div class="giros"><button id="giraE" aria-label="Girar para a esquerda" title="Girar para a esquerda">⟲</button><button id="centra" aria-label="Voltar para o meu lado" title="Voltar para o meu lado">◎</button><button id="giraD" aria-label="Girar para a direita" title="Girar para a direita">⟳</button></div>
- </div>
-
- <div class="player" id="lower"></div><aside class="side">
-  <div class="card">
-   <div class="status" id="status"><span class="tok" id="turnTok"></span><div><span id="statusTxt">Vez do Amarelo</span><small id="statusSub">Partida nova</small></div></div>
-   <div class="thinking" id="thinking" style="margin-top:8px"><i></i>Computador pensando…</div>
-  </div>
-
-  <div class="card">
-   <div class="row">
-    <button class="btn terra" id="newBtn">Nova partida</button>
-    <button class="btn" id="tip">Dica</button><button class="btn" id="undoBtn" title="Desfazer (Ctrl+Z)">Desfazer</button>
-    <button class="btn" id="again" title="Rever o último lance">Rever lance</button>
-    <button class="btn" id="flipBtn" title="Virar o tabuleiro (F)">Virar</button>
-    <button class="btn" id="sndBtn" title="Som">🔊</button>
-    <button class="btn amar" id="menuBtn">Menu</button>
-   </div>
-   <div id="roomBox" class="sub" style="display:none;margin-top:10px"></div>
-  </div>
-
-  <div class="card">
-   <div class="capRow"><span class="tok" style="background:#F2C230"></span><b>Amarelo capturou</b></div>
-   <div class="caps" id="capW"></div>
-   <div class="capRow" style="margin-top:6px"><span class="tok" style="background:#12994A"></span><b>Verde capturou</b></div>
-   <div class="caps" id="capB"></div>
-  </div>
-
-  <div class="card">
-   <h3 style="margin:0 0 6px;font-size:20px">Lances</h3>
-   <div class="moves" id="moves"></div>
-   <div class="keys">Notação: R rei · D rainha · T torre · B bispo · C cavalo</div>
-  </div>
-
-  <div class="card">
-   <h3 style="margin:0 0 8px;font-size:20px">As peças</h3>
-   <div class="legend" id="legend"></div>
-  </div>
- </aside>
-</div>
-
-<div class="modal" id="startModal"><div class="card" style="max-width:540px">
- <h1 style="margin:0;font-size:40px;color:#194b2a">Xadrezim</h1>
- <div class="sub">Bora jogar um Xadrezim? Coleção Brazilian Core</div>
- <button class="btn amar" id="voltaSala" style="margin-top:14px" hidden></button>
-
- <button id="directLab" style="margin:14px 6px 0">Estúdio 3D</button><button id="resume" style="margin-top:14px">Ver tabuleiro</button><div id="startHome" style="margin-top:18px">
-  <div class="row" style="justify-content:center;gap:14px">
-   <button class="btn terra" id="goSolo" style="font-size:18px;padding:14px 22px">Solo</button>
-   <button class="btn amar" id="goMulti" style="font-size:18px;padding:14px 22px">Multiplayer</button>
-  </div>
-  <div class="sub" style="margin-top:12px">Solo: você contra o computador. Multiplayer: jogue com um amigo pelo link.</div>
-  <div style="margin-top:14px"><a class="btn terra" id="baixaApp" href="./android/xadrezim.apk" hidden>Baixar o app para Android</a> <button class="btn" id="instala" hidden>Instalar neste aparelho</button><div id="instalaDica" class="sub" style="margin-top:6px"></div></div>
-  <button id="versao" title="Tocar para procurar atualização"></button>
- </div>
-
- <div id="startSolo" style="display:none;margin-top:16px;text-align:left">
-  <div class="row" style="gap:10px">
-   <div style="flex:1"><label class="lbl" style="margin-top:0">Você joga com</label>
-    <select id="sideSel"><option value="w">Amarelo (começa)</option><option value="b">Verde</option></select></div>
-   <div style="flex:1"><label class="lbl" style="margin-top:0">Nível</label>
-    <select id="lvlSel"><option value="1">Fácil</option><option value="2" selected>Médio</option><option value="3">Difícil</option></select></div>
-  </div>
-  <div class="row" style="justify-content:center;margin-top:18px">
-   <select id="limit" aria-label="Tempo por jogador"><option value="0">Sem relógio</option><option value="180">3 minutos</option><option value="300">5 minutos</option><option value="600">10 minutos</option></select><button class="btn terra" id="soloGo" style="font-size:16px">Começar</button>
-   <button class="btn" data-back>Voltar</button>
+<section class="menu on" id="startModal">
+ <div id="startHome" class="tela">
+  <div class="capa"><div class="time" id="time"></div><h1>Xadrezim</h1><p>Bora jogar um Xadrezim?</p></div>
+  <div class="botoes">
+   <button class="grande amar" id="voltaSala" hidden></button>
+   <button class="grande amar" id="resume" hidden>Continuar partida</button>
+   <button class="grande terra" id="goSolo"><svg class="ic" aria-hidden="true"><use href="#i-um"/></svg><span>Jogar sozinho<small>Contra o computador, funciona sem internet</small></span></button>
+   <button class="grande" id="goMulti"><svg class="ic" aria-hidden="true"><use href="#i-dois"/></svg><span>Jogar com um amigo<small>Mande um link e cada um joga no seu aparelho</small></span></button>
+   <div class="row meio"><button class="btn vidro" id="goQuem">As peças</button><button class="btn vidro" id="goAjustes">Ajustes</button></div>
+   <div class="row meio"><a class="btn vidro" id="baixaApp" href="./android/xadrezim.apk" hidden>Baixar o app para Android</a><button class="btn vidro" id="instala" hidden>Instalar neste aparelho</button></div><p id="instalaDica"></p>
+   <button id="versao" title="Tocar para procurar atualização"></button>
   </div>
  </div>
 
- <div id="startMulti" style="display:none;margin-top:16px;text-align:left">
-  <div class="card" style="box-shadow:3px 3px 0 var(--ink);margin-bottom:12px">
-   <b style="font-size:17px">1 · Sou o jogador 1</b>
-   <div class="sub">Crio a sala e mando o link para o seu amigo. Você joga de Amarelo.</div>
-   <div class="row" style="margin-top:8px"><button class="btn terra" id="mp1Go">Criar sala</button></div>
-   <div id="mp1Box" class="sub" style="margin-top:8px"></div>
-  </div>
-  <div class="card" style="box-shadow:3px 3px 0 var(--ink)">
-   <b style="font-size:17px">2 · Sou o jogador 2</b>
-   <div class="sub">Entro na sala com o link ou o código do seu amigo. Você joga de Verde.</div>
-   <div class="row" style="margin-top:8px">
-    <input id="mp2Code" placeholder="Cole o link ou o código" style="flex:1;min-width:160px;border:2.5px solid var(--ink);border-radius:9px;padding:7px;font:inherit">
-    <button class="btn amar" id="mp2Go">Entrar</button>
-   </div>
-   <div id="mp2Box" class="sub" style="margin-top:8px"></div>
-  </div>
-  <div class="row" style="justify-content:center"><button class="btn" data-back>Voltar</button></div>
- </div>
-</div></div>
+ <div id="startSolo" class="tela" style="display:none"><div class="quadro-menu">
+  <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Jogar sozinho</h2></header>
+  <h3>Seu time</h3><div class="opts cartas dois" data-para="sideSel" role="radiogroup"><button type="button" role="radio" data-v="w"><img data-peca="wk" alt=""><b>Amarelo</b><small>Você começa</small></button><button type="button" role="radio" data-v="b"><img data-peca="bk" alt=""><b>Verde</b><small>O computador começa</small></button></div>
+  <h3>Adversário</h3><div class="opts cartas" data-para="lvlSel" role="radiogroup"><button type="button" role="radio" data-v="1"><img data-peca="p" alt=""><b>Caramelo</b><small>Fácil</small></button><button type="button" role="radio" data-v="2"><img data-peca="n" alt=""><b>Motoboy</b><small>Médio</small></button><button type="button" role="radio" data-v="3"><img data-peca="q" alt=""><b>Onça</b><small>Difícil</small></button></div>
+  <h3>Relógio de cada um</h3><div class="opts " data-para="limit" role="radiogroup"><button type="button" role="radio" data-v="0">Sem</button><button type="button" role="radio" data-v="180">3 min</button><button type="button" role="radio" data-v="300">5 min</button><button type="button" role="radio" data-v="600">10 min</button></div>
+  <select id="sideSel" hidden><option value="w"></option><option value="b"></option></select><select id="lvlSel" hidden><option value="1"></option><option value="2" selected></option><option value="3"></option></select><select id="limit" hidden><option value="0"></option><option value="180"></option><option value="300"></option><option value="600"></option></select>
+  <button class="grande terra" id="soloGo"><span>Começar</span></button>
+ </div></div>
 
-<button id="novaVersao" hidden>Versão nova pronta. Toque para atualizar</button>
+ <div id="startMulti" class="tela" style="display:none"><div class="quadro-menu">
+  <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Jogar com um amigo</h2></header>
+  <div class="passo"><img data-peca="wk" alt=""><div><b>Criar a sala</b><small>Você joga de Amarelo e manda o link</small></div><button class="btn terra" id="mp1Go">Criar sala</button><div id="mp1Box"></div></div>
+  <div class="passo"><img data-peca="bk" alt=""><div><b>Entrar numa sala</b><small>Você joga de Verde</small></div><div class="entra"><input id="mp2Code" placeholder="Cole o link ou o código" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn amar" id="mp2Go">Entrar</button></div><div id="mp2Box"></div></div>
+ </div></div>
+</section>
 
-<div class="modal" id="promoModal"><div class="card">
- <h2 style="margin:0">Promover o caramelo</h2>
- <div class="sub">Escolha a peça nova</div>
- <div class="promo" id="promoGrid"></div>
-</div></div>
+<button id="novaVersao" class="btn amar" hidden>Versão nova pronta. Toque para atualizar</button>
+<div id="aviso" role="status" hidden></div>
 
-<div class="modal" id="endModal"><div class="card">
- <div class="endArt" id="endArt"></div>
- <h2 style="margin:6px 0 2px" id="endTitle">Xeque-mate!</h2>
- <div id="endSub" class="sub" style="font-size:15px"></div>
- <div class="row" style="justify-content:center;margin-top:14px">
-  <button class="btn terra" id="endNew">Jogar de novo</button>
-  <button class="btn" id="endClose">Ver tabuleiro</button>
- </div>
-</div></div>
+<div class="modal" id="promoModal"><div class="card"><h2>O caramelo chegou lá!</h2><p>Em que peça ele se transforma?</p><div class="promo" id="promoGrid"></div></div></div>
+
+<div class="modal" id="endModal"><div class="card"><div class="endArt" id="endArt"></div><h2 id="endTitle">Xeque-mate!</h2><p id="endSub"></p><div class="row meio"><button class="btn terra" id="endNew">Jogar de novo</button><button class="btn" id="endClose">Ver tabuleiro</button><button class="btn" id="endMenu">Menu</button></div></div></div>
 
 </body>
 </html>

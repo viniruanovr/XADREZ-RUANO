@@ -4,6 +4,8 @@ import { ligaApp, app } from './aparelho.js';
 import { initialState, legalMoves, applyMove, inCheck, posKey, toSAN, insufficient, bestMove, opp } from './engine.js';
 import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
 import { mesa } from './mesa.js';
+import { imagem } from './arte2d.js';
+import { ligaTeclas } from './teclas.js';
 import { sfx, tone } from './sound.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
@@ -11,19 +13,28 @@ import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 const TEAM_NAME = { w: 'Amarelo', b: 'Verde' };
 const TEAM_COL = { w: '#F2C230', b: '#12994A' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
+// quem está do outro lado: contra o computador, cada nível é um personagem
+const RIVAL = [['Caramelo', 'do Caramelo', 'O Caramelo'], ['Motoboy', 'do Motoboy', 'O Motoboy'], ['Onça', 'da Onça', 'A Onça']];
+const rival = () => G.mode === 'cpu' ? RIVAL[G.level - 1] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
+const nomeDe = c => c === G.human ? 'Você' : rival()[0];
+let avisoFim = 0;
+function aviso(t, botao, faz) {
+  const a = $('aviso'); a.textContent = t; if (botao) { const b = a.appendChild(document.createElement('button')); b.className = 'btn amar'; b.textContent = botao; b.onclick = () => { a.hidden = true; faz(); }; }
+  a.hidden = false; clearTimeout(avisoFim); avisoFim = setTimeout(() => { a.hidden = true; }, botao ? 12000 : 5000);
+}
 const useSvg = (code, cls = '') => `<img src="${mesa.portrait(code)}" alt="${NOME_CURTO[code[1]]} ${TEAM_NAME[code[0]]}" class="${cls}">`;
 
 // ---------- tabuleiro: 3D ou 2D, cada jogador vê do seu lado ----------
 const drawCoords = ja => mesa.setSide(G.flipped, ja);
 async function trocaVisao(v) {
   if (v === '3d' && Clay.visao === '2d' && !mesa.T3) $('visao3').textContent = 'Abrindo…';
-  let ok = false; try { ok = await mesa.usa(v, $('stage')); } catch (e) { console.warn('3D indisponível', e); $('statusSub').textContent = 'Este aparelho não abriu o 3D. O 2D continua valendo.'; }
+  let ok = false; try { ok = await mesa.usa(v, $('stage')); } catch (e) { console.warn('3D indisponível', e); aviso('Este aparelho não abriu o 3D. O 2D continua valendo.'); }
   $('visao3').textContent = '3D'; if (!ok) return false; S.pauseUntil = Math.min(S.pauseUntil, performance.now());
   guardaAjustes(); mostraVisao(); return true;
 }
 function mostraVisao() {
   document.body.classList.toggle('em2d', Clay.visao === '2d'); $('visao2').setAttribute('aria-pressed', Clay.visao === '2d'); $('visao3').setAttribute('aria-pressed', Clay.visao === '3d');
-  legend(); drawCoords(true); render();
+  drawCoords(true); render();
 }
 function render(anim, solto) { mesa.render(anim, null, solto); renderSide(); }
 function renderHL() { mesa.renderHL(); }
@@ -35,19 +46,16 @@ function renderSide() {
   let txt, sub;
   if (G.over) { txt = G.over.title; sub = G.over.sub; }
   else {
-    txt = 'Vez do ' + TEAM_NAME[st.turn];
-    if (G.mode === 'online') txt = st.turn === G.human ? 'Sua vez (' + TEAM_NAME[st.turn] + ')' : 'Vez do amigo (' + TEAM_NAME[st.turn] + ')';
-    if (G.mode === 'cpu') txt = st.turn === G.human ? 'Sua vez (' + TEAM_NAME[st.turn] + ')' : 'Vez do computador (' + TEAM_NAME[st.turn] + ')';
-    sub = G.mode === 'online' && G.sala?.situacao() !== 'junto' ? textoSala() : inCheck(st) ? 'Xeque! Proteja o rei arara.' : (G.moves.length ? 'Lance ' + st.full : 'Partida nova: o Amarelo começa');
+    txt = st.turn === G.human ? 'Sua vez' : 'Vez ' + rival()[1];
+    sub = G.mode === 'online' && G.sala?.situacao() !== 'junto' ? textoSala() : inCheck(st) ? 'Xeque! Proteja o rei arara.' : (G.moves.length ? 'Lance ' + st.full + '. Você é o ' + TEAM_NAME[G.human] : 'O Amarelo começa. Você é o ' + TEAM_NAME[G.human]);
   }
   $('statusTxt').textContent = txt; $('statusSub').textContent = sub;
   $('thinking').classList.toggle('on', G.thinking);
   $('undoBtn').disabled = Clay.mode==='competitive' || !G.moves.length || G.thinking || G.mode === 'online';
-  $('newBtn').style.display = G.mode === 'online' ? 'none' : '';
   const rb = $('roomBox');
-  rb.style.display = G.mode === 'online' && G.room ? '' : 'none';
-  if (G.mode === 'online' && G.room) {
-    rb.innerHTML = 'Sala <b>' + G.room + '</b>. ' + (G.human === 'w' ? 'Você é o jogador 1 (Amarelo).' : 'Você é o jogador 2 (Verde).') + '<br>' + textoSala() + '<div class="row" style="margin-top:6px"><button class="btn" id="roomCopy">Mandar convite</button></div>';
+  $('newBtn').disabled = G.mode === 'online'; rb.textContent = '';
+  if (G.mode === 'online' && G.room && !['junto', 'cheia'].includes(G.sala?.situacao())) {
+    rb.innerHTML = '<button class="btn" id="roomCopy">Mandar convite</button>';
     $('roomCopy').onclick = e => convida(e.target);
   }
 
@@ -56,19 +64,7 @@ function renderSide() {
   for (let i = 0; i < G.sans.length; i += 2) {
     h += `<div class="n">${i / 2 + 1}.</div><div class="${i === G.sans.length - 1 ? 'cur' : ''}">${G.sans[i]}</div><div class="${i + 1 === G.sans.length - 1 ? 'cur' : ''}">${G.sans[i + 1] || ''}</div>`;
   }
-  const mv = $('moves'); mv.innerHTML = h; mv.scrollTop = mv.scrollHeight;
-
-  // capturas
-  const caps = { w: [], b: [] };
-  G.moves.forEach(m => { if (m.cap) caps[m.piece[0]].push(m.cap); });
-  const order = 'qrbnp', V = { q: 9, r: 5, b: 3, n: 3, p: 1 };
-  const mat = c => st.bd.reduce((s, p) => s + (p && p[0] === c && V[p[1]] ? V[p[1]] : 0), 0);
-  const diff = mat('w') - mat('b');
-  for (const c of ['w', 'b']) {
-    const arr = caps[c].sort((a, b) => order.indexOf(a[1]) - order.indexOf(b[1]));
-    const adv = c === 'w' ? diff : -diff;
-    $(c === 'w' ? 'capW' : 'capB').innerHTML = arr.map(p => useSvg(p)).join('') + (adv > 0 ? `<span class="adv">+${adv}</span>` : '') || '<span style="opacity:.5;font-size:13px">nada ainda</span>';
-  }
+  const mv = $('moves'); mv.innerHTML = h; mv.scrollTop = mv.scrollHeight; mv.scrollLeft = mv.scrollWidth;
 }
 
 // ---------- jogadas ----------
@@ -112,8 +108,11 @@ function checkEnd() {
 
 function showEnd() {
   const o = G.over; if (!o) return;
-  $('endTitle').textContent = o.title; $('endSub').textContent = o.sub;
-  $('endArt').innerHTML = o.win ? useSvg(o.win + 'k') + useSvg(o.win + 'q') : useSvg('wk') + useSvg('bk');
+  const ganhei = o.win === G.human, tempo = o.sub.startsWith('Tempo');
+  $('endTitle').textContent = !o.win ? 'Empate!' : ganhei ? 'Você venceu!' : rival()[2] + ' venceu';
+  $('endSub').textContent = !o.win ? (o.title === 'Empate' ? '' : o.title + '. ') + o.sub : tempo ? (ganhei ? 'Acabou o tempo ' + rival()[1] + '.' : 'Seu tempo acabou.') : 'Xeque-mate no lance ' + Math.ceil(G.moves.length / 2) + '. ' + (ganhei ? 'O rei adversário não tinha para onde ir.' : 'Seu rei ficou sem saída.');
+  // na foto do fim: quem venceu, com o personagem do adversário se foi ele
+  $('endArt').innerHTML = !o.win ? useSvg('wk') + useSvg('bk') : ganhei ? ['n', 'k', 'q'].map(k => useSvg(o.win + k)).join('') : useSvg(o.win + (G.mode === 'cpu' ? 'pnq'[G.level - 1] : 'k'));
   $('endModal').classList.add('on');
 }
 
@@ -151,7 +150,7 @@ function maybeCpu() {
     const joga = () => {
       if (token !== S.cpuToken) return;
       // espera a cena acabar; se o jogador pulou a cena, joga logo
-      if (performance.now() < Math.max(S.pauseUntil + 100, t0 + 450)) { setTimeout(joga, 50); return; }
+      if (!mesa.pronta || performance.now() < Math.max(S.pauseUntil + 100, t0 + 450)) { setTimeout(joga, 50); return; }
       G.thinking = false;
       const real = legalMoves(cur()).find(x => x.from === m.from && x.to === m.to && (x.promo || null) === (m.promo || null));
       if (real) doMove(real); else renderSide();
@@ -193,7 +192,7 @@ function newGame() {
   resetClock();
   S.cpuToken++; G.thinking = false;
   G.states = [initialState()]; G.moves = []; G.sans = []; G.keys = [posKey(G.states[0])];
-  G.sel = -1; G.over = null;
+  G.sel = G.foco = -1; G.over = null;
   $('endModal').classList.remove('on'); $('promoModal').classList.remove('on');
   if (G.mode === 'cpu') G.flipped = G.human === 'b';
   drawCoords(); render(); save(); maybeCpu();
@@ -207,7 +206,8 @@ function undo() {
   G.sel = -1; G.over = null; $('endModal').classList.remove('on');
   render(); save(); maybeCpu();
 }
-$('newBtn').onclick = newGame;
+$('newBtn').onclick = () => showStart('startSolo'); // escolhe de novo; a partida atual só some ao tocar em Começar
+$('endMenu').onclick = () => { $('endModal').classList.remove('on'); showStart('startHome'); };
 $('endNew').onclick = () => {
   if (G.mode !== 'online') return newGame();
   if (!G.over) return $('endModal').classList.remove('on'); // o amigo já começou a próxima
@@ -218,27 +218,22 @@ $('undoBtn').onclick = undo;
 $('flipBtn').onclick = () => { G.flipped = !G.flipped; drawCoords(); renderHL(); save(); };
 $('giraE').onclick = () => mesa.T3.gira(-1); $('giraD').onclick = () => mesa.T3.gira(1); $('centra').onclick = () => { mesa.T3.resetView(); drawCoords(); };
 $('visao2').onclick = () => trocaVisao('2d'); $('visao3').onclick = () => trocaVisao('3d');
-$('sndBtn').onclick = () => { G.sound = !G.sound; $('sndBtn').textContent = G.sound ? 'Som ligado' : 'Sem som'; guardaAjustes(); };
-$('menuBtn').onclick = () => showStart('startHome');
+$('sndBtn').onclick = $('som').onchange = () => { G.sound = !G.sound; pintaSom(); guardaAjustes(); };
 $('goSolo').onclick = () => showStart('startSolo');
 $('goMulti').onclick = () => showStart('startMulti');
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => showStart('startHome'));
 $('soloGo').onclick = () => {
   saiSala();
   G.mode = 'cpu'; G.human = $('sideSel').value; G.level = +$('lvlSel').value; G.flipped = G.human === 'b';
-  $('startModal').classList.remove('on'); newGame();
+  fechaMenu(); newGame();
 };
 $('mp1Go').onclick = () => hostGame();
 $('mp2Go').onclick = () => joinGame(parseCode($('mp2Code').value));
-document.addEventListener('keydown', e => {
-  if (Clay.lab || e.target?.matches?.('input,select')) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-  else if (e.key.toLowerCase() === 'f' && !e.ctrlKey) $('flipBtn').click();
-  else if (e.key === 'Escape') { G.sel = -1; renderHL(); $('endModal').classList.remove('on'); }
-});
+ligaTeclas();
+function pintaSom() { $('som').checked = G.sound; $('sndBtn').querySelector('use').setAttribute('href', G.sound ? '#i-som' : '#i-mudo'); $('sndBtn').querySelector('span').textContent = G.sound ? 'Som' : 'Sem som'; }
 function syncControls() {
-  $('sideSel').value = G.human; $('lvlSel').value = G.level;
-  $('sndBtn').textContent = G.sound ? 'Som ligado' : 'Sem som';
+  $('sideSel').value = G.human; $('lvlSel').value = G.level; pintaSom();
+  document.querySelectorAll('[data-para]').forEach(g => g.pinta());
 }
 
 // ---------- salvar / continuar ----------
@@ -267,17 +262,25 @@ function load() {
 
 // ---------- legenda ----------
 function legend() {
-  const info = [['k', 'Rei', 'Arara-azul'], ['q', 'Rainha', 'Onça-pintada'], ['b', 'Bispo', 'Espada-de-são-jorge'],
-    ['n', 'Cavalo', 'Motoboy'], ['r', 'Torre', 'Filtro de barro'], ['p', 'Peão', 'Caramelo']];
-  $('legend').innerHTML = info.map(([k, a, b]) => `<figure>${useSvg('w' + k)}<b>${a}</b>${b}</figure>`).join('');
+  const info = [['p', 'Caramelo', 'É o peão. Anda uma casa para a frente, ou duas na saída, e captura na diagonal.'], ['n', 'Motoboy', 'É o cavalo. Anda em L e é o único que passa por cima dos outros.'],
+    ['b', 'Espada-de-são-jorge', 'É o bispo. Anda na diagonal, quantas casas quiser.'], ['r', 'Filtro de barro', 'É a torre. Anda em linha reta, quantas casas quiser.'],
+    ['q', 'Onça-pintada', 'É a rainha. Anda para qualquer lado, quantas casas quiser.'], ['k', 'Arara-azul', 'É o rei. Anda uma casa para qualquer lado. Quem deixa o rei sem saída perde.']];
+  $('legend').innerHTML = info.map(([k, a, b]) => `<figure><img src="${imagem('w' + k)}" alt=""><b>${a}</b><small>${b}</small></figure>`).join('');
+  // figurinhas dos menus; "p", "n" e "q" são os adversários
+  document.querySelectorAll('[data-peca]').forEach(i => { const p = i.dataset.peca; i.src = imagem(p.length > 1 ? p : 'b' + p); });
+  // o time em campo na capa, em volta do círculo do meio
+  $('time').innerHTML = [['wp', 8, 62], ['wn', 25, 27], ['wq', 50, 14], ['br', 75, 27], ['bb', 92, 62], ['wk', 50, 56]].map(([c, x, y], i) => `<img src="${imagem(c)}" alt="" style="left:${x}%;top:${y}%;animation-delay:${i * 70}ms">`).join('');
 }
 
 
 // ---------- menu inicial ----------
 function showStart(view) {
-  $('startModal').classList.add('on'); voltaBotao();
+  if (Clay.lab) return; $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
   for (const id of ['startHome', 'startSolo', 'startMulti']) $(id).style.display = id === view ? '' : 'none';
 }
+
+// sai do menu para o tabuleiro; se as peças ainda estão chegando, mostra quanto falta
+function fechaMenu() { $('startModal').classList.remove('on'); if (mesa.T3) mesa.T3.coberta = false; $('loading').hidden = mesa.pronta; }
 
 // ---------- multiplayer por link (online.js cuida da conexão) ----------
 // VITE_PEER e VITE_RELES trocam os servidores públicos por próprios (JSON)
@@ -333,7 +336,7 @@ function mudaSala() {
   if (!G.sala) return;
   guardaSala();
   const s = G.sala.situacao(), box = $(G.human === 'w' ? 'mp1Box' : 'mp2Box');
-  if (G.sala.amigo && s !== 'cheia') { if (!G.sala.entrou) { G.sala.entrou = true; $('startModal').classList.remove('on'); box.textContent = ''; } }
+  if (G.sala.amigo && s !== 'cheia') { if (!G.sala.entrou) { G.sala.entrou = true; fechaMenu(); box.textContent = ''; } }
   else if (G.human === 'w') {
     if (!$('mp1Link')) {
       box.innerHTML = 'Mande este link para o seu amigo:<br><input readonly id="mp1Link" style="width:100%;margin:6px 0"><div class="row"><button class="btn amar" id="mp1Copy">Mandar convite</button><span id="mp1Diz"></span></div>';
@@ -366,6 +369,7 @@ function applyRemote({ j, mv }) {
   if (G.over) { const p = G.partida; setTimeout(() => { if (G.mode === 'online' && G.partida === p) showEnd(); }, um ? mesa.duration + (G.over.win && !Clay.reduce ? 2300 : 50) : 50); } // dá tempo de ver a coroa rolar
 }
 function voltaBotao() {
+  $('resume').hidden = G.mode === 'cpu' ? !G.moves.length || !!G.over : !G.sala?.amigo;
   const d = salaSalva(), b = $('voltaSala'); b.hidden = !d || d.fim || !d.amigo || (G.mode === 'online' && G.sala);
   if (!b.hidden) b.textContent = 'Voltar à partida online (' + d.mv.length + (d.mv.length === 1 ? ' lance)' : ' lances)');
 }
@@ -385,7 +389,7 @@ window.addEventListener('pagehide', () => { guardaSala(); G.sala?.tchau(); });
 
 // botão voltar do Android: fecha o que estiver aberto, depois vai ao menu; devolve false quando já está no menu
 window.voltar = () => {
-  if ($('settings').open) $('settings').close(); else if (Clay.lab) $('exit').click();
+  const aberta = document.querySelector('dialog[open]'); if (aberta) aberta.close(); else if (Clay.lab) $('exit').click();
   else if ($('promoModal').classList.contains('on')) $('promoModal').classList.remove('on'); else if ($('endModal').classList.contains('on')) $('endModal').classList.remove('on');
   else if (!$('startModal').classList.contains('on') || $('startHome').style.display === 'none') showStart('startHome'); else return false;
   return true;
@@ -393,20 +397,20 @@ window.voltar = () => {
 
 // ---------- início ----------
 async function start() {
-  boot(); load(); syncControls();
-  // em internet lenta dá para começar no 2D sem esperar as peças 3D; em aparelho que não abre o 3D, o 2D entra sozinho
-  const ja2d = new Promise(ok => { $('ja2d').onclick = () => { Clay.visao = '2d'; ok(false); }; setTimeout(() => { if ($('ja2d')) $('ja2d').hidden = false; }, 1200); });
-  const abre = mesa.usa(Clay.visao, $('stage'), p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }).catch(e => { console.warn('3D indisponível', e); return false; });
-  if (!await Promise.race([abre, ja2d])) await mesa.usa('2d', $('stage'));
-  mostraVisao(); $('loading').remove();
-  const sala = new URLSearchParams(location.search).get('sala');
-  ligaApp(); voltaBotao();
-  if (sala) { showStart('startMulti'); $('mp2Code').value = sala; joinGame(parseCode(sala)); }
-  else if (G.mode === 'cpu' && G.moves.length && !G.over) { $('startModal').classList.remove('on'); maybeCpu(); }
-  else showStart('startHome');
-  if (location.hash === '#dev' && !sala) openLab();
+  boot(); load(); legend(); syncControls(); ligaApp();
+  const codigo = new URLSearchParams(location.search).get('sala');
+  // o menu aparece na hora; o tabuleiro vai chegando por trás. Em aparelho que não abre o 3D, o 2D entra sozinho
+  const abriu = () => { document.body.classList.add('pronta'); if (mesa.T3) { mesa.T3.coberta = $('startModal').classList.contains('on'); mesa.T3.lenta = sugere2d; } $('loading').hidden = true; mostraVisao(); };
+  $('ja2d').onclick = async () => { await mesa.usa('2d', $('stage')); abriu(); };
+  if (codigo) { showStart('startMulti'); $('mp2Code').value = codigo; joinGame(parseCode(codigo)); } else showStart('startHome');
+  const foi = await mesa.usa(Clay.visao, $('stage'), p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }).catch(e => { console.warn('3D indisponível', e); return false; });
+  if (!foi && !mesa.pronta) await mesa.usa('2d', $('stage'));
+  abriu();
+  if (location.hash === '#dev' && !codigo) openLab();
 }
+let sugeriu = false;
+function sugere2d() { if (sugeriu || Clay.visao === '2d') return; sugeriu = true; aviso('O 3D está pesado neste aparelho.', 'Jogar no 2D', () => trocaVisao('2d')); }
 start();
-if (import.meta.env.DEV) window.jogo = { mesa, get T3() { return mesa.T3; }, G, Clay, cur, legalMoves }; // só para os testes
+if (import.meta.env.DEV) window.jogo = { mesa, showEnd, askPromo, get T3() { return mesa.T3; }, G, Clay, cur, legalMoves }; // só para os testes
 
-export { trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };
+export { fechaMenu, nomeDe, undo, trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };

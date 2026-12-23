@@ -51,7 +51,7 @@ export function ligaApp() {
   const botao = $('instala'), dica = $('instalaDica'), android = /android/i.test(navigator.userAgent), apple = /iphone|ipad/i.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
   const mostra = () => { $('baixaApp').hidden = !!app || !android || instalado(); botao.hidden = !!app || instalado() || !(convite || android || apple); };
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; mostra(); });
-  addEventListener('appinstalled', () => { convite = null; botao.hidden = true; dica.textContent = 'Instalado. Abra pelo ícone do caramelo.'; });
+  addEventListener('appinstalled', () => { convite = null; botao.hidden = true; dica.textContent = 'Instalado. Abra pelo ícone do jogo.'; });
   botao.onclick = async () => {
     if (convite) { const c = convite; convite = null; c.prompt(); await c.userChoice; mostra(); return; }
     dica.textContent = apple ? 'No Safari: toque em Compartilhar e depois em Adicionar à Tela de Início.' : 'No Chrome: abra o menu de três pontos e toque em Adicionar à tela inicial ou Instalar app.';

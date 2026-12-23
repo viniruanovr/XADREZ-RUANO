@@ -28,6 +28,7 @@ T2.init = el => {
 };
 T2.portrait = imagem;
 T2.setSide = b => { virado = !!b; coordenadas(); T2.render(); };
+T2.rumo = (h, c) => virado ? [-h, c] : [h, -c];
 T2.animando = () => vivas.length > 0;
 T2.pula = () => { tempos.splice(0).forEach(clearTimeout); vivas.splice(0).forEach(a => a.finish()); if (efeitos) efeitos.textContent = ''; pecas?.querySelectorAll('.sai').forEach(e => e.remove()); };
 
@@ -83,6 +84,7 @@ T2.renderHL = function () {
   const st = cur(); marcas.textContent = ''; const m = (i, cl) => poe(div('marca ' + cl, marcas), i), u = G.moves.at(-1);
   if (u) { m(u.from, 'ultimo'); m(u.to, 'ultimo'); } if (inCheck(st)) m(st.bd.indexOf(st.turn + 'k'), 'xeque');
   pecas.querySelectorAll('.sel').forEach(e => e.classList.remove('sel'));
+  if (G.foco >= 0) m(G.foco, 'foco');
   if (G.sel < 0) return; m(G.sel, 'sel'); pecas.querySelector(`[data-casa="${G.sel}"]:not(.sai)`)?.classList.add('sel');
   for (const i of new Set(legalMoves(st).filter(x => x.from === G.sel).map(x => x.to))) m(i, st.bd[i] ? 'come' : 'vai');
 };

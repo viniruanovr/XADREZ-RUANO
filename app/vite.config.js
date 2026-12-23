@@ -13,13 +13,13 @@ export default defineConfig({
     manifest: {
       name: 'Xadrezim', short_name: 'Xadrezim', lang: 'pt-BR',
       description: 'Xadrez 3D com peças de barro brasileiro.',
-      display: 'standalone', orientation: 'any', categories: ['games'], background_color: '#f8e9cc', theme_color: '#f8e9cc', start_url: './', scope: './',
+      display: 'standalone', orientation: 'any', categories: ['games'], background_color: '#17543a', theme_color: '#17543a', start_url: './', scope: './',
       icons: [
         { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
         { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
         { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     },
-    workbox: { clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/], navigateFallbackDenylist: [/\/android\//, /versao\.json/] }
+    workbox: { clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json,woff2}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/], navigateFallbackDenylist: [/\/android\//, /versao\.json/] }
   })]
 });

@@ -2,8 +2,9 @@
 import { initialState, applyMove, pseudoMoves, bestMove, opp, sqName } from './engine.js';
 import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
 import { mesa } from './mesa.js';
+import { imagem } from './arte2d.js';
 import { wakeAudio } from './sound.js';
-import { trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
+import { fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
 
 export const steps=m=>!m?null:[[m.from,m.to],...(m.castle==='K'?[[m.to+1,m.to-1]]:m.castle==='Q'?[[m.to-2,m.to+1]]:[])];
 export function resetClock(){
@@ -12,7 +13,7 @@ export function resetClock(){
 }
 export function tick(){
  const now=performance.now(),dt=Math.max(0,now-Math.max(S.stamp,S.pauseUntil))/1000;S.stamp=now;
- if(G.mode!=='cpu'||G.over||Clay.lab||$('startModal').classList.contains('on')||!S.clock.w&&!S.clock.b)return;
+ if(G.mode!=='cpu'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
  const c=cur().turn;
  S.clock[c]=Math.max(0,S.clock[c]-dt);
  if(!S.clock[c]){
@@ -26,19 +27,20 @@ export function tick(){
 function clocks(){
  for(const c of ['w','b']){
   const v=Math.ceil(S.clock[c]),el=$('time'+c);
-  if(el)el.textContent=G.mode!=='cpu'||!S.clock.w&&!S.clock.b?'∞':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
+  if(el)el.textContent=G.mode!=='cpu'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
  }
 }
 export function hud(){
  for(const id of ['upper','lower']){
   const c=id==='upper'?opp(G.human):G.human;
-  const name=c===G.human?'Você':G.mode==='cpu'?'Computador':'Seu amigo';
-  const caps=G.moves.filter(m=>m.cap&&m.piece[0]===c).map(m=>useSvg(m.cap)).join('');
-  $(id).innerHTML=useSvg(c+'k')+'<div><strong>'+name+'</strong> · '+TEAM_NAME[c]+'<section>'+caps+'</section></div><b id="time'+c+'"></b>';
+  const ordem='qrbnp',caps=G.moves.filter(m=>m.cap&&m.piece[0]===c).map(m=>m.cap).sort((a,b)=>ordem.indexOf(a[1])-ordem.indexOf(b[1])).map(p=>'<img src="'+imagem(p)+'" alt="">').join('');
+  const V={q:9,r:5,b:3,n:3,p:1},vale=t=>cur().bd.reduce((s,p)=>s+(p&&p[0]===t&&V[p[1]]||0),0),frente=vale(c)-vale(opp(c));
+  const cara=c===G.human||G.mode!=='cpu'?'k':'pnq'[G.level-1];
+  $(id).innerHTML='<img src="'+imagem(c+cara)+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b id="time'+c+'"></b>';
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();
- $('directLab').disabled=$('labOpen').disabled=Clay.lab||G.thinking||G.mode==='online';
+ $('labOpen').disabled=Clay.lab||G.thinking||G.mode==='online';
  $('again').disabled=$('replay').disabled=Clay.lab||!G.moves.length||G.thinking||G.mode==='online'||Clay.mode==='competitive';
 }
 const names={n:'Motoboy',p:'Caramelo',b:'Planta',r:'Filtro',q:'Onça',k:'Arara'};
@@ -50,7 +52,7 @@ export async function openLab(){
  // o estúdio é da cena 3D; quem estava no 2D volta para ele ao sair
  voltaPara=Clay.visao;if(voltaPara==='2d'&&!await trocaVisao('3d'))return;
  S.prior=$('startModal').classList.contains('on');
- $('startModal').classList.remove('on');$('settings').close();
+ fechaMenu();$('settings').close();
  Clay.lab=true;hud();document.body.classList.add('lab');$('studio').hidden=false;preview()
 }
 function preview(){
@@ -73,9 +75,9 @@ export function boot(){
  const opts=Object.entries(names).map(([v,n])=>'<option value="'+v+'">'+n+'</option>');
  $('actor').innerHTML=opts.join('');$('victim').innerHTML='<option value="">Casa vazia</option>'+opts.slice(0,-1).join('');
  $('config').onclick=()=>$('settings').showModal();
- $('back').onclick=()=>$('menuBtn').click();
- $('resume').onclick=()=>{$('startModal').classList.remove('on');S.stamp=performance.now();if(!G.thinking)maybeCpu()};
- $('labOpen').onclick=$('directLab').onclick=openLab;$('labSound').onclick=()=>$('settings').showModal();$('play').onclick=preview;
+ $('back').onclick=()=>showStart('startHome');$('goAjustes').onclick=()=>$('settings').showModal();$('goQuem').onclick=()=>$('quem').showModal();
+ $('resume').onclick=()=>{fechaMenu();S.stamp=performance.now();if(!G.thinking)maybeCpu()};
+ $('labOpen').onclick=openLab;$('labSound').onclick=()=>$('settings').showModal();$('play').onclick=preview;
  $('exit').onclick=()=>{clearTimeout(S.timer);Clay.lab=false;document.body.classList.remove('lab');$('studio').hidden=true;mesa.T3.resetView();render();if(voltaPara==='2d')trocaVisao('2d');if(S.prior)showStart('startHome');S.stamp=performance.now()};
  $('actor').onchange=()=>{$('special').value='';example()};
  $('special').onchange=()=>{
@@ -89,13 +91,22 @@ export function boot(){
  $('tip').onclick=()=>{
   if(!canHumanMove()||G.mode!=='cpu'||Clay.mode==='competitive')return;
   const m=bestMove(cur(),2);if(!m)return;
-  G.sel=m.from;renderHL();$('statusSub').textContent='Sugestão · '+sqName(m.from)+' → '+sqName(m.to)
+  G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+names[cur().bd[m.from][1]]+' de '+sqName(m.from)+' para '+sqName(m.to)
  };
  $('replay').onclick=$('again').onclick=()=>{$('settings').close();mesa.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+mesa.duration};
- for(const id of ['mode','reduce','cine','fx','audio','haptic','livre']){
-  const el=$(id);if(id==='mode')el.value=Clay.mode;else el.checked=Clay[id];
-  el.onchange=()=>{Clay[id]=id==='mode'?el.value:el.checked;guardaAjustes(id);hud();renderSide();if(id==='livre'||Clay.mode==='competitive'){mesa.T3?.resetView();mesa.setSide(G.flipped)}}
+ for(const id of ['mode','qualidade','reduce','cine','fx','audio','haptic','livre']){
+  const el=$(id);const lista=el.tagName==='SELECT';if(lista)el.value=Clay[id];else el.checked=Clay[id];
+  el.onchange=()=>{Clay[id]=lista?el.value:el.checked;if(id==='qualidade'){Clay.nivel=2;mesa.T3?.qualidade()}guardaAjustes(id);hud();renderSide();if(id==='livre'||Clay.mode==='competitive'){mesa.T3?.resetView();mesa.setSide(G.flipped)}}
  }
+ // grupos de botões e cartões: cada um comanda a lista escondida de mesmo valor
+ for(const g of document.querySelectorAll('[data-para]')){
+  const el=$(g.dataset.para),bs=[...g.children];
+  g.pinta=()=>bs.forEach(b=>{const s=b.dataset.v===el.value;b.setAttribute('aria-checked',s);b.tabIndex=s?0:-1});
+  g.onclick=e=>{const b=e.target.closest('button');if(!b)return;el.value=b.dataset.v;el.dispatchEvent(new Event('change'));g.pinta()};
+  g.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();const b=bs[(bs.indexOf(document.activeElement)+d+bs.length)%bs.length];b.focus();b.click()};
+  g.pinta()
+ }
+ document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
  $('view').onchange=()=>{Clay.lado=$('view').value==='lado';mesa.T3.resetView();if(!Clay.lado)mesa.T3.cam.phi=+$('view').value};
  $('studio').onchange=e=>{if(!['origin','dest','dist'].includes(e.target.id))preview()};
  document.addEventListener('pointerdown',wakeAudio);

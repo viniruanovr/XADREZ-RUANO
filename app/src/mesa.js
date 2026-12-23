@@ -8,9 +8,11 @@ export const mesa = {
   T3: null,
   // o jogo preenche: toque numa casa, cena pulada, se a peça pode ser pega e o que fazer quando é solta
   onSquare() { }, onSkip() { }, podePegar: () => false, pegou() { }, soltou: () => false,
-  get duration() { return v.duration; },
-  render: (...a) => v.render(...a), renderHL: () => v.renderHL(), setSide: (b, ja) => { T2.el && T2.setSide(b); mesa.T3?.setSide(b, ja); }, solta: i => v.solta(i),
-  portrait: c => v.portrait(c), animando: () => v.animando(), pula: () => v.pula(),
+  get pronta() { return !!v; }, get duration() { return v ? v.duration : 0; }, // antes de abrir, a mesa aceita as chamadas e não faz nada
+  render: (...a) => v?.render(...a), renderHL: () => v?.renderHL(), setSide: (b, ja) => { T2.el && T2.setSide(b); mesa.T3?.setSide(b, ja); }, solta: i => v.solta(i),
+  portrait: c => (v || T2).portrait(c), animando: () => !!v?.animando(), pula: () => v?.pula(),
+  // para onde é "direita" e "cima" nesta visão, em colunas e linhas do tabuleiro (setas do teclado)
+  rumo: (h, c) => (v || T2).rumo(h, c),
   // progresso vai de 0 a 1 enquanto as peças 3D carregam
   async usa(visao, palco, progresso) {
     const vez = ++pedido;
@@ -24,7 +26,7 @@ export const mesa = {
   }
 };
 async function monta3d(palco, progresso) {
-  const [{ T3 }, { loadSkin }] = await Promise.all([import('./board3d.js'), import('./skin.js')]);
+  const [{ T3 }, { loadSkin }] = await Promise.all([import('./board3d.js'), import('./skin.js'), document.fonts.load('88px "Lilita One"', 'a1').catch(() => 0)]); // a letra das casas é desenhada numa textura
   try { await loadSkin('brazilian-core', progresso); } catch (e) { console.warn('skin não carregou, usando as peças de reserva', e); }
   const el = palco.appendChild(document.createElement('div')); el.className = 'mesa3d';
   try { T3.init(el); } catch (e) { el.remove(); throw e; } // aparelho sem WebGL

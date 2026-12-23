@@ -1,7 +1,7 @@
 // ===== Tabuleiro 3D, câmera e animações das jogadas (Three.js) =====
 import * as THREE from 'three';
 import { legalMoves, inCheck } from './engine.js';
-import { G, Clay, cur } from './state.js';
+import { G, Clay, cur, guardaAjustes } from './state.js';
 import { COL, TEAM3, M, G1, mesh, ball as S, C, Tor, BUILD } from './models.js';
 import { skinPiece, skinCorrida } from './skin.js';
 import { tone, som } from './sound.js';
@@ -138,7 +138,7 @@ function labelTex(txt) {
 }
 
 // ---------- cena ----------
-let renderer, scene, camera, pieceLayer, hlLayer, boardPlane, host;
+let renderer, sol, scene, camera, pieceLayer, hlLayer, boardPlane, host;
 const cam = { theta: 0, phi: PHI, radius: 14, tTheta: 0 };
 const tweens = [];
 let pieceObjs = new Map();
@@ -146,7 +146,6 @@ let pieceObjs = new Map();
 T3.init = function (el) {
   host = el;
   renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   el.appendChild(renderer.domElement);
@@ -156,9 +155,8 @@ T3.init = function (el) {
   camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
 
   scene.add(new THREE.HemisphereLight('#FFF6E3', '#8A5A3A', 1.1));
-  const sun = new THREE.DirectionalLight('#FFF1D6', 2.1);
+  const sun = sol = new THREE.DirectionalLight('#FFF1D6', 2.1);
   sun.position.set(5, 11, 7); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
   scene.add(sun);
@@ -190,7 +188,7 @@ T3.init = function (el) {
   pieceLayer = new THREE.Group(); scene.add(pieceLayer);
   hlLayer = new THREE.Group(); scene.add(hlLayer);
 
-  new ResizeObserver(resize).observe(el); resize();
+  new ResizeObserver(resize).observe(el); T3.qualidade();
   ligaPonteiro();
   requestAnimationFrame(loop);
 };
@@ -203,17 +201,34 @@ function resize() {
   if (cam.radius < cam.minR) cam.radius = cam.minR;
 }
 
+// ---------- qualidade: 2 alta, 1 média, 0 leve ----------
+const medidas = [];
+T3.qualidade = () => {
+  const n = Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade], lado = n === 2 ? 2048 : 1024;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][n])); interval = n ? 0 : 30;
+  sol.castShadow = n > 0; if (sol.shadow.mapSize.x !== lado) { sol.shadow.mapSize.set(lado, lado); sol.shadow.map?.dispose(); sol.shadow.map = null; }
+  medidas.length = 0; resize();
+};
+// no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
+function mede(ms) {
+  if (Clay.qualidade !== 'auto' || Clay.lab || ms > 1000 || medidas.push(ms) < 110) return;
+  const m = medidas.splice(0).slice(20).sort((a, b) => a - b), media = m.reduce((a, b) => a + b) / m.length; // os 20 primeiros são a placa de vídeo se preparando
+  const limitado = m[4] > 31 && m[85] < 36; // tela presa em 30 quadros para poupar bateria: não é lentidão
+  if (Clay.nivel && media > 24 && !limitado) { Clay.nivel--; guardaAjustes(); T3.qualidade(); }
+  else if (!Clay.nivel && media > 60) T3.lenta?.();
+}
+
 const sqPos = i => new THREE.Vector3((i & 7) - 3.5, .02, (i >> 3) - 3.5);
 
 function loop(t) {
   requestAnimationFrame(loop);
-  if(document.hidden || T3.parada || t-lastFrame<interval) return; lastFrame=t;
+  if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
   const r = (cam.radius - zoom) * (1 + .27 * Math.abs(Math.sin(2 * cam.theta))); // de quina o tabuleiro é mais largo: afasta para caber
   balanca();
   camera.position.set(Math.sin(cam.theta) * Math.sin(cam.phi) * r, Math.cos(cam.phi) * r, Math.cos(cam.theta) * Math.sin(cam.phi) * r);
-  mira.set(Math.sin(cam.theta) * .4, -.18, Math.cos(cam.theta) * .4);
+  mira.set(Math.sin(cam.theta) * -.12, -.1, Math.cos(cam.theta) * -.12);
   if (lado && lado.peso > 0) { camera.position.lerp(lado.pos, lado.peso); mira.lerp(lado.olha, lado.peso); }
   if(import.meta.env?.DEV&&T3.vigia){const [d,c]=T3.vigia;mira.copy(sqPos(c)).setY(.7);camera.position.copy(mira).add(new THREE.Vector3(...d))}
   camera.lookAt(mira);
@@ -233,7 +248,7 @@ function loop(t) {
 
 // Dentro de T3. Passos visuais independentes do estado da partida.
 let lado=null,antes=0;const vasos=[];const mira=new THREE.Vector3();
-let zoom=0,lastFrame=0,interval=0,fx=new THREE.Group(),samples=[];
+let zoom=0,lastFrame=0,interval=0,fx=new THREE.Group();
 const sat=x=>Math.min(1,Math.max(0,x)),wave=x=>Math.sin(Math.PI*sat(x));
 const ease=x=>x*x*(3-2*x);
 const unit=(color,x,y,z,w,h,d)=>mesh(G1('cube',()=>new THREE.BoxGeometry()),color,x,y,z,w,h,d);
@@ -299,7 +314,6 @@ pieceObjs.forEach((o,i)=>{
   }
   if(G.over?.win&&!Clay.lab)g.rotation.x=o.userData.code[0]===G.over.win?-.08:.32;
 });
-if(samples.length<65&&t>0){samples.push(t);if(samples.length===65&&t-samples[4]>1450){renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));interval=30;resize()}}
 }
 function road(path){
 const group=new THREE.Group();fx.add(group);
@@ -665,6 +679,7 @@ T3.renderHL = function () {
   const st = cur(); hlLayer.clear(); emXeque = inCheck(st) ? st.turn : null;
   const sq = (i, c, o, y = .032) => { const m = new THREE.Mesh(G1('pl', () => new THREE.PlaneGeometry(1, 1)), HM(c, o)); m.rotation.x = -Math.PI / 2; const p = sqPos(i); m.position.set(p.x, y, p.z); hlLayer.add(m); };
   const lm = G.moves[G.moves.length - 1];
+  if (G.foco >= 0) { sq(G.foco, '#1f55c4', .55, .034); }
   if (lm) { sq(lm.from, '#FFC928', .42); sq(lm.to, '#FFC928', .5); }
   if (inCheck(st)) {
     if (!checkTex) {
@@ -694,6 +709,7 @@ T3.setSide = function (black, ja) {
   if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
   cam.tTheta += d; if (ja) cam.theta = cam.tTheta;
 };
+T3.rumo = (h, c) => { const a = Math.round(cam.tTheta / (Math.PI / 2)) * Math.PI / 2, s = Math.round(Math.sin(a)), k = Math.round(Math.cos(a)); return [h * k - c * s, -h * s - c * k]; };
 T3.gira = n => { cam.tTheta += n * Math.PI / 4; };
 T3.cam = cam;
 T3.PHI = PHI;
