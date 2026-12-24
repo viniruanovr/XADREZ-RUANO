@@ -8,12 +8,12 @@ import { fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, rende
 
 export const steps=m=>!m?null:[[m.from,m.to],...(m.castle==='K'?[[m.to+1,m.to-1]]:m.castle==='Q'?[[m.to-2,m.to+1]]:[])];
 export function resetClock(){
- const n=G.mode==='cpu'?+$('limit').value:0;
+ const n=G.mode!=='online'?+$('limit').value:0;
  S.bank=[];S.clock={w:n,b:n};S.stamp=performance.now();S.pauseUntil=0
 }
 export function tick(){
  const now=performance.now(),dt=Math.max(0,now-Math.max(S.stamp,S.pauseUntil))/1000;S.stamp=now;
- if(G.mode!=='cpu'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
+ if(G.mode==='online'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
  const c=cur().turn;
  S.clock[c]=Math.max(0,S.clock[c]-dt);
  if(!S.clock[c]){
@@ -27,7 +27,7 @@ export function tick(){
 function clocks(){
  for(const c of ['w','b']){
   const v=Math.ceil(S.clock[c]),el=$('time'+c);
-  if(el)el.textContent=G.mode!=='cpu'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
+  if(el)el.textContent=G.mode==='online'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
  }
 }
 export function hud(){

@@ -59,7 +59,7 @@
    <button class="grande amar" id="voltaSala" hidden></button>
    <button class="grande amar" id="resume" hidden>Continuar partida</button>
    <button class="grande terra" id="goSolo"><svg class="ic" aria-hidden="true"><use href="#i-um"/></svg><span>Jogar sozinho<small>Contra o computador, funciona sem internet</small></span></button>
-   <button class="grande" id="goMulti"><svg class="ic" aria-hidden="true"><use href="#i-dois"/></svg><span>Jogar com um amigo<small>Mande um link e cada um joga no seu aparelho</small></span></button>
+   <button class="grande" id="goMulti"><svg class="ic" aria-hidden="true"><use href="#i-dois"/></svg><span>Jogar com um amigo<small>No mesmo aparelho ou cada um no seu</small></span></button>
    <div class="row meio"><button class="btn vidro" id="goQuem">As peças</button><button class="btn vidro" id="goAjustes">Ajustes</button></div>
    <div class="row meio"><a class="btn vidro" id="baixaApp" href="./android/xadrezim.apk" hidden>Baixar o app para Android</a><button class="btn vidro" id="instala" hidden>Instalar neste aparelho</button></div><p id="instalaDica"></p>
    <button id="versao" title="Tocar para procurar atualização"></button>
@@ -77,8 +77,17 @@
 
  <div id="startMulti" class="tela" style="display:none"><div class="quadro-menu">
   <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Jogar com um amigo</h2></header>
+  <div class="passo"><img data-peca="wp" alt=""><div><b>Neste aparelho</b><small>Os dois jogam aqui, um de cada vez</small></div><button class="btn terra" id="goDupla">Jogar aqui</button></div>
   <div class="passo"><img data-peca="wk" alt=""><div><b>Criar a sala</b><small>Você joga de Amarelo e manda o link</small></div><button class="btn terra" id="mp1Go">Criar sala</button><div id="mp1Box"></div></div>
   <div class="passo"><img data-peca="bk" alt=""><div><b>Entrar numa sala</b><small>Você joga de Verde</small></div><div class="entra"><input id="mp2Code" placeholder="Cole o link ou o código" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn amar" id="mp2Go">Entrar</button></div><div id="mp2Box"></div></div>
+ </div></div>
+
+ <div id="startDupla" class="tela" style="display:none"><div class="quadro-menu">
+  <header><button class="redondo" data-back="startMulti" aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Dois neste aparelho</h2></header>
+  <h3>Depois de cada lance</h3><div class="opts" data-para="vira" role="radiogroup"><button type="button" role="radio" data-v="sim">Virar o tabuleiro</button><button type="button" role="radio" data-v="nao">Deixar parado</button></div>
+  <select id="vira" hidden><option value="sim"></option><option value="nao"></option></select>
+  <h3>Relógio de cada um</h3><div class="opts " data-para="limit" role="radiogroup"><button type="button" role="radio" data-v="0">Sem</button><button type="button" role="radio" data-v="180">3 min</button><button type="button" role="radio" data-v="300">5 min</button><button type="button" role="radio" data-v="600">10 min</button></div>
+  <button class="grande terra" id="duplaGo"><span>Começar</span></button>
  </div></div>
 </section>
 

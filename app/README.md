@@ -40,6 +40,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 - `index.html` tem as telas e `src/style.css` o visual (campo de jogo de botão). As listas `<select hidden>` guardam o valor; os botões de `data-para` só comandam a lista de mesmo id (`ui.js`).
 - O menu abre na hora e o tabuleiro carrega por trás. Com o menu na frente a cena 3D fica parada (`T3.coberta`).
 - Níveis contra o computador: 1 Caramelo, 2 Motoboy, 3 Onça (`RIVAL` em `app.js`).
+- Dois no mesmo aparelho: `G.mode = 'dupla'`. `G.human` é quem está embaixo na tela; `passaVez` (`app.js`) vira o tabuleiro quando a cena acaba, se a opção estiver ligada (`Clay.vira`).
 - Qualidade do 3D (`T3.qualidade` em `board3d.js`): alta (sombra 2048, até 2x), média (sombra 1024, até 1,5x), leve (sem sombra, 1x, 30 quadros). Na automática o jogo mede os quadros e desce sozinho; se nem a leve andar, oferece o 2D.
 - Teclado (`src/teclas.js`): setas andam no tabuleiro e nos menus, Enter escolhe, Esc volta, Ctrl+Z desfaz, D dica, R rever, F vira o 2D, V troca 2D/3D, Q e E giram, C centraliza, M som, A ajustes.
 
