@@ -24,6 +24,15 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 - `src/skin.js`: carrega a skin. `src/models.js`: peças de reserva, usadas enquanto uma peça não tem modelo final.
 - `public/skins/brazilian-core/skin.json`: quais peças a skin tem e a altura de cada uma (1 = uma casa).
 
+## Lugares (temas)
+Cada tabuleiro é um lugar. `src/temas.js` tem a lista: nome, foto, peças, cores do tabuleiro (3D e 2D), cor da tela da partida, mesa e o desenho do X da marca. A escolha fica em `Clay.tema` e troca na hora, até no meio da partida (`T3.lugar` em `board3d.js`).
+
+Para criar outro (Golden City, por exemplo):
+1. Acrescente um item em `TEMAS`, com as cores e a foto do cartão (480 x 274, em `public/cenarios/`).
+2. Para usar outras peças, ponha a pasta em `public/skins` e o nome dela em `pecas`.
+3. O ambiente é uma função em `src/cenario.js`, que devolve o grupo 3D, a luz e o que se mexe. A praça serve de modelo: um 360 do Blender projetado no chão (`praca-360.webp`), a mesa em GLB e a luz do sol. O material chamado `time` da mesa recebe a cor de quem joga.
+4. O 360 também ilumina e reflete nas peças nas qualidades alta e média (`reflete`). Na leve fica só a luz simples, sem folhas nem pétalas caindo.
+
 ## Colocar uma peça nova
 1. `npx gltfpack -i peca.obj -o alta.glb -si 0.2 -noq`
 2. `python tools/converter-peca.py alta.glb basecolor.jpg saida nome 11000` (precisa de trimesh, xatlas, fast-simplification, scipy e pillow). A faixa amarela vira verde no outro time.
@@ -37,7 +46,7 @@ Versão que vira site instalável e, depois, app nas lojas. Nasceu do Project Cl
 4. Para ver as poses: `npm run dev` e abrir `/tools/articular/poses.html` e `/tools/articular/ver.html`; para a peça parada ao longo do tempo, `/tools/articular/parada.html`.
 
 ## Telas, qualidade e teclado
-- `index.html` tem as telas e `src/style.css` o visual (campo de jogo de botão). As listas `<select hidden>` guardam o valor; os botões de `data-para` só comandam a lista de mesmo id (`ui.js`).
+- `index.html` tem as telas e `src/style.css` o visual (marca: goiaba, jabuticaba, tapioca e caju, letra Titan One). O logo e o símbolo saem de `src/marca.js`. As listas `<select hidden>` guardam o valor; os botões de `data-para` só comandam a lista de mesmo id (`ui.js`).
 - O menu abre na hora e o tabuleiro carrega por trás. Com o menu na frente a cena 3D fica parada (`T3.coberta`).
 - Níveis contra o computador: 1 Caramelo, 2 Motoboy, 3 Onça (`RIVAL` em `app.js`).
 - Dois no mesmo aparelho: `G.mode = 'dupla'`. `G.human` é quem está embaixo na tela; `passaVez` (`app.js`) vira o tabuleiro quando a cena acaba, se a opção estiver ligada (`Clay.vira`).

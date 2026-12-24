@@ -28,6 +28,8 @@ import { DUPLAS, prepara, partesDaDupla, graveto, poeMoto } from './duplas.js';
 import { reage, sustoDoRei, encara, onda, medalha, promove, DURA } from './reacoes.js';
 import { particulas, acaso } from './particulas.js';
 import { ligaDedo } from './mesa.js';
+import { tema, aoTrocarTema } from './temas.js';
+import { montaCenario } from './cenario.js';
 
 // peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
 const FICHAS = {
@@ -107,38 +109,38 @@ function makePortraits() {
   r.dispose(); r.forceContextLoss();
 }
 
-// ---------- textura do ladrilho ----------
-function tileTexture() {
+// ---------- textura do ladrilho, nas cores do tema ----------
+function tileTexture(cor) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 2048;
   const x = cv.getContext('2d'), Q = 40, k = 2048 / 320;
   x.scale(k, k);
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const X = c * Q, Y = r * Q;
     if ((r + c) % 2) {
-      x.fillStyle = '#456B36'; x.fillRect(X, Y, Q, Q);
-      x.fillStyle = '#E9D9B0';
+      x.fillStyle = cor.escura; x.fillRect(X, Y, Q, Q);
+      x.fillStyle = cor.flor;
       for (const [dx, dy, a] of [[0, 0, 0], [Q, 0, 90], [Q, Q, 180], [0, Q, 270]]) {
         x.save(); x.translate(X + dx, Y + dy); x.rotate(a * Math.PI / 180); x.fill(new Path2D('M0 0h10a10 10 0 0 1-10 10z')); x.restore();
       }
       x.fill(new Path2D(`M${X + 20} ${Y + 8}Q${X + 26} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 14} ${X + 20} ${Y + 8}ZM${X + 20} ${Y + 32}Q${X + 26} ${Y + 26} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 26} ${X + 20} ${Y + 32}ZM${X + 8} ${Y + 20}Q${X + 14} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 26} ${X + 8} ${Y + 20}ZM${X + 32} ${Y + 20}Q${X + 26} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 26} ${Y + 26} ${X + 32} ${Y + 20}Z`));
-      x.fillStyle = '#456B36'; x.beginPath(); x.arc(X + 20, Y + 20, 2.2, 0, 7); x.fill();
-    } else { x.fillStyle = '#F4E2BE'; x.fillRect(X, Y, Q, Q); }
+      x.fillStyle = cor.miolo; x.beginPath(); x.arc(X + 20, Y + 20, 2.2, 0, 7); x.fill();
+    } else { x.fillStyle = cor.clara; x.fillRect(X, Y, Q, Q); }
     x.strokeStyle = 'rgba(42,26,16,.22)'; x.lineWidth = .8; x.strokeRect(X + .4, Y + .4, Q - .8, Q - .8);
   }
   const tx = new THREE.CanvasTexture(cv);
   tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
   return tx;
 }
-function labelTex(txt) {
+function labelTex(txt, cor) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const x = cv.getContext('2d');
-  x.fillStyle = '#FFF6E3'; x.font = '88px "Lilita One", Rubik, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = cor; x.font = '78px "Titan One", Rubik, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(txt, 64, 70);
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
 }
 
 // ---------- cena ----------
-let renderer, sol, scene, camera, pieceLayer, hlLayer, boardPlane, host;
+let renderer, sol, scene, camera, pieceLayer, hlLayer, boardPlane, host, ceuAlto, contra, moldura, lugar = null, reflexo = null, tabuleiro, pedidoLugar = 0;
 const cam = { theta: 0, phi: PHI, radius: 14, tTheta: 0 };
 const tweens = [];
 let pieceObjs = new Map();
@@ -150,48 +152,63 @@ T3.init = function (el) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   el.appendChild(renderer.domElement);
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#F4E3BF');
-  scene.fog = new THREE.Fog('#F4E3BF', 22, 40);
-  camera = new THREE.PerspectiveCamera(38, 1, .1, 100);
+  camera = new THREE.PerspectiveCamera(38, 1, .2, 220);
 
-  scene.add(new THREE.HemisphereLight('#FFF6E3', '#8A5A3A', 1.1));
+  scene.add(ceuAlto = new THREE.HemisphereLight('#FFF6E3', '#8A5A3A', 1.1));
   const sun = sol = new THREE.DirectionalLight('#FFF1D6', 2.1);
-  sun.position.set(5, 11, 7); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
-  sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
+  sun.castShadow = true; sun.shadow.bias = -0.0005; sun.shadow.radius = 4;
   scene.add(sun);
-  const fill = new THREE.DirectionalLight('#FFD9B0', .5); fill.position.set(-6, 5, -4); scene.add(fill);
+  contra = new THREE.DirectionalLight('#FFD9B0', .5); contra.position.set(-6, 5, -4); scene.add(contra);
 
-  // mesa
-  const table = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: '#E3C99A', roughness: .95 }));
-  table.rotation.x = -Math.PI / 2; table.position.y = -.42; table.receiveShadow = true; scene.add(table);
-  // moldura terracota
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(9.3, .4, 9.3), M(COL.terra, .85));
-  frame.position.y = -.21; frame.castShadow = true; frame.receiveShadow = true; scene.add(frame);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(8.12, .02, 8.12), M(COL.ink));
-  lip.position.y = -.005; scene.add(lip);
-  // casas
-  const tiles=tileTexture(); const top=new THREE.MeshStandardMaterial({map:tiles,bumpMap:tiles,bumpScale:.025,roughness:.84}); varanda(table);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8), [M(COL.terra), M(COL.terra), top, M(COL.terra), M(COL.terra), M(COL.terra)]);
-  board.position.y = -.03 + .02; board.receiveShadow = true; scene.add(board);
-  boardPlane = board;
-  // coordenadas
-  const lab = (txt, x, z) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), new THREE.MeshBasicMaterial({ map: labelTex(txt), transparent: true }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, .002, z); scene.add(m); return m;
-  };
-  for (let i = 0; i < 8; i++) {
-    lab('abcdefgh'[i], i - 3.5, 4.32); const a2 = lab('abcdefgh'[i], i - 3.5, -4.32); a2.rotation.z = Math.PI;
-    lab(String(8 - i), -4.32, i - 3.5); const b2 = lab(String(8 - i), 4.32, i - 3.5); b2.rotation.z = Math.PI;
-  }
+  T3.grain = granulado(); scene.add(fx);
+  boardPlane = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8)); boardPlane.position.y = -.01; boardPlane.visible = false; scene.add(boardPlane); // só para o toque achar a casa
   makePortraits();
   pieceLayer = new THREE.Group(); scene.add(pieceLayer);
   hlLayer = new THREE.Group(); scene.add(hlLayer);
 
+  montaTabuleiro(); aoTrocarTema(() => T3.lugar());
   new ResizeObserver(resize).observe(el); T3.qualidade();
   ligaPonteiro();
   requestAnimationFrame(loop);
 };
+
+// ---------- o lugar: tabuleiro e cenário do tema em uso ----------
+function granulado() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const ctx = cv.getContext('2d');
+  for (let i = 0; i < 256; i++) for (let j = 0; j < 256; j++) { const a = 115 + Math.random() * 28 + 14 * Math.sin(i * .51 + Math.sin(j * .06) + Math.sin(i * .1)); ctx.fillStyle = 'rgb(' + a + ',' + a + ',' + a + ')'; ctx.fillRect(i, j, 1, 1); }
+  const g = new THREE.CanvasTexture(cv); g.wrapS = g.wrapT = THREE.RepeatWrapping; return g;
+}
+// o tabuleiro é uma peça solta em cima da mesa: moldura, friso, casas e letras
+function montaTabuleiro() {
+  const c = tema().tabuleiro, g = new THREE.Group();
+  if (tabuleiro) { tabuleiro.removeFromParent(); tabuleiro.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.map) { m.map.dispose(); m.dispose(); } }); }
+  moldura = new THREE.Mesh(new THREE.BoxGeometry(9.3, .4, 9.3), M(c.moldura, .72)); moldura.position.y = -.21; moldura.castShadow = moldura.receiveShadow = true; g.add(moldura);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(8.16, .02, 8.16), M(c.friso || COL.ink)); lip.position.y = -.005; g.add(lip);
+  const tiles = tileTexture(c), top = new THREE.MeshStandardMaterial({ map: tiles, bumpMap: tiles, bumpScale: .025, roughness: c.brilho || .6 }), beira = M(c.moldura);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8), [beira, beira, top, beira, beira, beira]); board.position.y = -.01; board.receiveShadow = true; g.add(board);
+  const lab = (txt, x, z, gira) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), new THREE.MeshBasicMaterial({ map: labelTex(txt, c.letra), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(x, .002, z); if (gira) m.rotation.z = Math.PI; g.add(m); };
+  for (let i = 0; i < 8; i++) { lab('abcdefgh'[i], i - 3.5, 4.35); lab('abcdefgh'[i], i - 3.5, -4.35, true); lab(String(8 - i), -4.35, i - 3.5); lab(String(8 - i), 4.35, i - 3.5, true); }
+  scene.add(tabuleiro = g);
+}
+// carrega o cenário e só então troca, para nunca aparecer um lugar pela metade; se faltar arquivo, vale a varanda, que não baixa nada
+T3.lugar = async () => {
+  const vez = ++pedidoLugar, t = tema(); let novo;
+  try { novo = await montaCenario(t, T3.grain); } catch (e) { console.warn('cenário não carregou', e); novo = await montaCenario({ cenario: 'varanda' }, T3.grain); }
+  if (vez !== pedidoLugar) { novo.solta(); return; }
+  if (lugar) { lugar.grupo.removeFromParent(); lugar.solta(); } reflexo?.dispose(); reflexo = null;
+  lugar = novo; montaTabuleiro(); vasos.splice(0, vasos.length, ...lugar.vasos);
+  const l = lugar.luz; ceuAlto.color.set(l.alto); ceuAlto.groundColor.set(l.baixo); sol.color.set(l.sol); sol.intensity = l.forca; sol.position.set(...l.de); contra.intensity = l.lado; renderer.toneMappingExposure = l.exposicao;
+  const dist = sol.position.length(); Object.assign(sol.shadow.camera, { left: -l.alcance, right: l.alcance, top: l.alcance, bottom: -l.alcance, near: Math.max(1, dist - 30), far: dist + 14 }); sol.shadow.camera.updateProjectionMatrix(); sol.shadow.normalBias = l.alcance > 8 ? .03 : 0;
+  scene.fog = lugar.nevoa; scene.background = lugar.ceu.isColor ? lugar.ceu : null; scene.add(lugar.grupo); T3.time(); T3.qualidade();
+};
+// a mesa veste a cor de quem joga neste aparelho; com os dois no mesmo aparelho fica a do Amarelo
+T3.time = () => lugar?.lado(G.mode === 'dupla' ? 'w' : G.human);
+// o próprio lugar ilumina e reflete nas peças; só na qualidade alta e na média
+function reflete(n) {
+  const forca = lugar?.luz.reflexo;
+  if (n && forca && !reflexo) { const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), m = lugar.ceu.clone(); m.material = m.material.clone(); m.material.color.setScalar(forca); s.add(m); const antesDe = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; reflexo = p.fromScene(s, 0, .1, 200); renderer.toneMapping = antesDe; m.material.dispose(); p.dispose(); }
+  scene.environment = n && reflexo ? reflexo.texture : null; if (lugar) ceuAlto.intensity = lugar.luz.claro * (scene.environment ? .35 : 1);
+}
 
 function resize() {
   const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
@@ -207,7 +224,7 @@ T3.qualidade = () => {
   const n = Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade], lado = n === 2 ? 2048 : 1024;
   renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][n])); interval = n ? 0 : 30;
   sol.castShadow = n > 0; if (sol.shadow.mapSize.x !== lado) { sol.shadow.mapSize.set(lado, lado); sol.shadow.map?.dispose(); sol.shadow.map = null; }
-  medidas.length = 0; resize();
+  reflete(n); medidas.length = 0; resize();
 };
 // no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
 function mede(ms) {
@@ -225,9 +242,11 @@ function loop(t) {
   if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
-  const r = (cam.radius - zoom) * (1 + .27 * Math.abs(Math.sin(2 * cam.theta))); // de quina o tabuleiro é mais largo: afasta para caber
+  lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0);
+  const ab = abertura(t), th = cam.theta + ab * .55, ph = cam.phi + ab * .56;
+  const r = (cam.radius - zoom) * (1 + .27 * Math.abs(Math.sin(2 * cam.theta))) * Math.max(1, 1 / camera.aspect) * 1.035 * (1 + ab * .3); // de quina o tabuleiro é mais largo: afasta para caber
   balanca();
-  camera.position.set(Math.sin(cam.theta) * Math.sin(cam.phi) * r, Math.cos(cam.phi) * r, Math.cos(cam.theta) * Math.sin(cam.phi) * r);
+  camera.position.set(Math.sin(th) * Math.sin(ph) * r, Math.cos(ph) * r, Math.cos(th) * Math.sin(ph) * r);
   mira.set(Math.sin(cam.theta) * -.12, -.1, Math.cos(cam.theta) * -.12);
   if (lado && lado.peso > 0) { camera.position.lerp(lado.pos, lado.peso); mira.lerp(lado.olha, lado.peso); }
   if(import.meta.env?.DEV&&T3.vigia){const [d,c]=T3.vigia;mira.copy(sqPos(c)).setY(.7);camera.position.copy(mira).add(new THREE.Vector3(...d))}
@@ -252,33 +271,10 @@ let zoom=0,lastFrame=0,interval=0,fx=new THREE.Group();
 const sat=x=>Math.min(1,Math.max(0,x)),wave=x=>Math.sin(Math.PI*sat(x));
 const ease=x=>x*x*(3-2*x);
 const unit=(color,x,y,z,w,h,d)=>mesh(G1('cube',()=>new THREE.BoxGeometry()),color,x,y,z,w,h,d);
-function varanda(table){
-scene.add(fx);
-const cv=document.createElement('canvas');cv.width=cv.height=256;
-const ctx=cv.getContext('2d');
-for(let i=0;i<256;i++)for(let j=0;j<256;j++){
-  let a=115+Math.random()*28+14*Math.sin(i*.51+Math.sin(j*.06)+Math.sin(i*.1));
-  ctx.fillStyle='rgb('+a+','+a+','+a+')';ctx.fillRect(i,j,1,1)
-}
-let grain=new THREE.CanvasTexture(cv);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;
-let wood=grain.clone();wood.repeat.set(20,9);wood.needsUpdate=true;
-Object.assign(table.material,{color:new THREE.Color('#bb7946'),bumpMap:wood,bumpScale:.14});
-T3.grain=grain;
-for(let i=-7;i<=7;i++)scene.add(unit('#8b4c2b',0,-.418,i*1.45,26,.006,.015));
-for(const [x,z] of [[-5.6,-4.6],[5.7,4.7],[5.7,-5],[-6,4.8]]){
-  const vaso=new THREE.Group();vaso.userData.em=new THREE.Vector3(x,1,z);vasos.push(vaso);scene.add(vaso);
-  vaso.add(C(.55,.36,.83,COL.terra,x,0,z),C(.58,.58,.13,COL.terraL,x,.4,z),C(.5,.5,.1,COL.soil,x,.43,z));
-  for(let j=0;j<12;j++){
-    const a=j*2.4,r=.42+.15*(j%3);
-    let leaf=S(.32,[COL.green,COL.greenD,'#82923b'][j%3],x+r*Math.sin(a),.98+.16*(j%4),z+r*Math.cos(a),.78,2.6,.26);
-    leaf.rotation.set(.7,a,0,'YXZ');vaso.add(leaf);
-  }
-}
-scene.add(C(.38,.29,.62,'#ffe7bd',3.5,-.1,-5.35),C(.32,.32,.01,'#4a2514',3.5,.216,-5.35),Tor(.18,.05,'#ffe7bd',3.88,-.06,-5.35));
-for(let j=-5;j<=5;j++)scene.add(C(.13,.16,4,COL.terra,j*2,-.5,-9));
-scene.add(unit(COL.terraL,0,1.52,-9,22,.23,.33));
-scene.background=new THREE.Color('#9dd9ea')
-}
+// começo da partida: a câmera chega de longe, mostrando o lugar, e pousa no tabuleiro. Vai de 1 a 0
+let chega=null;const CHEGADA=1900;
+T3.abertura=()=>{if(Clay.reduce||Clay.mode==='competitive'||T3.parada)return 0;chega={k:0,t:0};return CHEGADA};
+function abertura(t){if(!chega)return 0;chega.k+=chega.t?Math.min(50,t-chega.t)/CHEGADA:0;chega.t=t;if(chega.k>=1){chega=null;return 0}return 1-ease(sat(chega.k))} // quadro lento não faz pular o começo
 function idle(t,dt){
 if(T3.checkMat)T3.checkMat.opacity=Clay.reduce?1:.82+.17*Math.sin(t/155);
 pieceObjs.forEach((o,i)=>{
@@ -598,9 +594,9 @@ const inicio=moves[0].from+moves[0].to,m=moves[i];
 if(m.cap&&DUPLAS[eu[1]+m.cap[1]]){let j=0;for(let k=0;k<i;k++)if(moves[k].piece===m.piece&&moves[k].cap===m.cap)j++;return j%3===1?1:eu[1]!=='q'&&(n+inicio)%2?2:0}
 return eu[1]==='q'?n%2:(n+inicio)%3
 }
-T3.animando=()=>tweens.length>0;
+T3.animando=()=>tweens.length>0||!!chega;
 // termina na hora a cena que estiver passando
-T3.pula=()=>{for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
+T3.pula=()=>{chega=null;for(let n=0;tweens.length&&n<9;n++)for(const tw of tweens.splice(0)){tw.fn(1);tw.done?.()}};
 T3.render=function(anim,preview,solto){
 mao=null;tweens.length=0;fx.clear();zoom=0;lado=null;resta=0;foco=null;latem=false;passa=null;reclamou=false;solta(pieceLayer);pieceLayer.clear();pieceObjs.clear();
 const st=preview||cur(),m=anim&&(preview?.move||G.moves.at(-1));
@@ -679,7 +675,7 @@ T3.renderHL = function () {
   const st = cur(); hlLayer.clear(); emXeque = inCheck(st) ? st.turn : null;
   const sq = (i, c, o, y = .032) => { const m = new THREE.Mesh(G1('pl', () => new THREE.PlaneGeometry(1, 1)), HM(c, o)); m.rotation.x = -Math.PI / 2; const p = sqPos(i); m.position.set(p.x, y, p.z); hlLayer.add(m); };
   const lm = G.moves[G.moves.length - 1];
-  if (G.foco >= 0) { sq(G.foco, '#1f55c4', .55, .034); }
+  if (G.foco >= 0) { sq(G.foco, '#FF5470', .7, .034); }
   if (lm) { sq(lm.from, '#FFC928', .42); sq(lm.to, '#FFC928', .5); }
   if (inCheck(st)) {
     if (!checkTex) {
@@ -696,8 +692,9 @@ T3.renderHL = function () {
     for (const mv of legalMoves(st)) if (mv.from === G.sel && !seen.has(mv.to)) {
       seen.add(mv.to);
       const p = sqPos(mv.to);
-      const geo = mv.cap ? G1('ring', () => new THREE.RingGeometry(.38, .47, 40)) : G1('dot', () => new THREE.CircleGeometry(.14, 28));
-      const m = new THREE.Mesh(geo, HM('#2A1A10', mv.cap ? .45 : .4)); m.rotation.x = -Math.PI / 2; m.position.set(p.x, .041, p.z); hlLayer.add(m);
+      const geo = mv.cap ? G1('ring', () => new THREE.RingGeometry(.38, .47, 40)) : G1('dot', () => new THREE.CircleGeometry(.15, 28));
+      const luz = new THREE.Mesh(mv.cap ? G1('ringL', () => new THREE.RingGeometry(.345, .505, 40)) : G1('dotL', () => new THREE.CircleGeometry(.27, 28)), HM('#FFF7F4', .93)); luz.rotation.x = -Math.PI / 2; luz.position.set(p.x, .04, p.z); hlLayer.add(luz);
+      const m = new THREE.Mesh(geo, HM('#25122F', .85)); m.rotation.x = -Math.PI / 2; m.position.set(p.x, .041, p.z); hlLayer.add(m);
     }
   }
 };
@@ -707,7 +704,7 @@ T3.setSide = function (black, ja) {
   // menor caminho
   let d = target - (cam.tTheta % (Math.PI * 2));
   if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
-  cam.tTheta += d; if (ja) cam.theta = cam.tTheta;
+  cam.tTheta += d; if (ja) cam.theta = cam.tTheta; T3.time();
 };
 T3.rumo = (h, c) => { const a = Math.round(cam.tTheta / (Math.PI / 2)) * Math.PI / 2, s = Math.round(Math.sin(a)), k = Math.round(Math.cos(a)); return [h * k - c * s, -h * s - c * k]; };
 T3.gira = n => { cam.tTheta += n * Math.PI / 4; };
@@ -752,7 +749,7 @@ function emPlano(e, y) {
 }
 const casaDe = p => { const c = Math.floor(p.x + 4), r = Math.floor(p.z + 4); return c >= 0 && c < 8 && r >= 0 && r < 8 ? r * 8 + c : -1; };
 const vista = {
-  animando: () => tweens.length > 0, pula: () => T3.pula(), casa: pick,
+  animando: () => tweens.length > 0 || !!chega, pula: () => T3.pula(), casa: pick,
   levanta(i, e) {
     const o = pieceObjs.get(i), chao = emPlano(e, 0)?.clone(), corpo = raio.intersectObject(o, true)[0]?.point, y = corpo ? corpo.y : 0, p = corpo || chao || o.position;
     const alvo = new THREE.Mesh(G1('aro', () => new THREE.RingGeometry(.40, .49, 4, 1, Math.PI / 4).scale(1.41, 1.41, 1)), HM('#FFF6E3', .95)); alvo.rotation.x = -Math.PI / 2; hlLayer.add(alvo);

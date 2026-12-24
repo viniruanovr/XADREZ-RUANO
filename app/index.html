@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Xadrezim</title>
-<meta name="theme-color" content="#17543a">
+<meta name="theme-color" content="#FF5470">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="description" content="Xadrez online em 3D com peças de barro popular brasileiro: arara-azul, onça-pintada, espada-de-são-jorge, motoboy, filtro de barro e caramelo.">
@@ -21,8 +21,10 @@
 <h3>Qualidade do 3D</h3><div class="opts " data-para="qualidade" role="radiogroup"><button type="button" role="radio" data-v="auto">Automática</button><button type="button" role="radio" data-v="alta">Alta</button><button type="button" role="radio" data-v="media">Média</button><button type="button" role="radio" data-v="leve">Leve</button></div>
 <select id="qualidade" hidden><option value="auto"></option><option value="alta"></option><option value="media"></option><option value="leve"></option></select>
 <label class="chave"><span>Som</span><input type="checkbox" id="som"><i></i></label><label class="chave"><span>Vozes e barulhos das peças</span><input type="checkbox" id="audio"><i></i></label><label class="chave"><span>Vibração<small>Se o aparelho tiver</small></span><input type="checkbox" id="haptic"><i></i></label><label class="chave"><span>Efeitos e partículas</span><input type="checkbox" id="fx"><i></i></label><label class="chave"><span>Câmera acompanha a cena</span><input type="checkbox" id="cine"><i></i></label><label class="chave"><span>Menos movimento</span><input type="checkbox" id="reduce"><i></i></label><label class="chave"><span>Câmera livre no 3D<small>Arrastar fora das peças gira; pinça aproxima</small></span><input type="checkbox" id="livre"><i></i></label>
-<div class="row"><button id="replay" class="btn">Rever lance</button><button id="labOpen" class="btn">Estúdio 3D</button></div>
+<div class="row"><button id="ajLugar" class="btn">Trocar o lugar</button><button id="replay" class="btn">Rever lance</button><button id="labOpen" class="btn">Estúdio 3D</button></div>
 </div></dialog>
+
+<dialog id="ondeJogar" class="folha"><form method="dialog"><h2>Onde vai ser hoje?</h2><button class="redondo" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg></button></form><div class="rolagem" id="lugares" role="radiogroup" aria-label="Lugar"></div></dialog>
 
 <dialog id="quem" class="folha"><form method="dialog"><h2>As peças</h2><button class="redondo" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg></button></form><div class="rolagem" id="legend"></div></dialog>
 
@@ -40,7 +42,7 @@
 <button id="play">Reproduzir</button> <button id="labSound">Som e efeitos</button><div id="note"></div></div>
 
 <main class="partida">
- <header class="barra"><button id="back" class="redondo" aria-label="Voltar ao menu"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg></button><h1>Xadrezim</h1>
+ <header class="barra"><button id="back" class="redondo" aria-label="Voltar ao menu"><svg class="ic" aria-hidden="true"><use href="#i-casa"/></svg></button><h1 data-logo="logo"></h1>
   <div class="visoes" role="group" aria-label="Visão do tabuleiro"><button id="visao3" aria-pressed="true">3D</button><button id="visao2" aria-pressed="false">2D</button></div>
   <button id="config" class="redondo" aria-label="Ajustes"><svg class="ic" aria-hidden="true"><use href="#i-ajuste"/></svg></button></header>
  <div class="player" id="upper"></div>
@@ -54,10 +56,11 @@
 
 <section class="menu on" id="startModal">
  <div id="startHome" class="tela">
-  <div class="capa"><div class="time" id="time"></div><h1>Xadrezim</h1><p>Bora jogar um Xadrezim?</p></div>
+  <div class="capa"><div class="time" id="time"></div><h1 data-logo="letreiro"></h1><p>Bora jogar um Xadrezim?</p></div>
   <div class="botoes">
    <button class="grande amar" id="voltaSala" hidden></button>
    <button class="grande amar" id="resume" hidden>Continuar partida</button>
+   <button id="goLugar" class="onde"></button>
    <button class="grande terra" id="goSolo"><svg class="ic" aria-hidden="true"><use href="#i-um"/></svg><span>Jogar sozinho<small>Contra o computador, funciona sem internet</small></span></button>
    <button class="grande" id="goMulti"><svg class="ic" aria-hidden="true"><use href="#i-dois"/></svg><span>Jogar com um amigo<small>No mesmo aparelho ou cada um no seu</small></span></button>
    <div class="row meio"><button class="btn vidro" id="goQuem">As peças</button><button class="btn vidro" id="goAjustes">Ajustes</button></div>

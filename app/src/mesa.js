@@ -2,6 +2,7 @@
 // As duas têm as mesmas funções; quem joga escolhe a visão, e na sala online cada um usa a sua.
 import { Clay } from './state.js';
 import { T2 } from './board2d.js';
+import { tema } from './temas.js';
 
 let v = null, el3 = null, el2 = null, pedido = 0, carga = null;
 export const mesa = {
@@ -26,10 +27,11 @@ export const mesa = {
   }
 };
 async function monta3d(palco, progresso) {
-  const [{ T3 }, { loadSkin }] = await Promise.all([import('./board3d.js'), import('./skin.js'), document.fonts.load('88px "Lilita One"', 'a1').catch(() => 0)]); // a letra das casas é desenhada numa textura
-  try { await loadSkin('brazilian-core', progresso); } catch (e) { console.warn('skin não carregou, usando as peças de reserva', e); }
+  const [{ T3 }, { loadSkin }] = await Promise.all([import('./board3d.js'), import('./skin.js'), document.fonts.load('78px "Titan One"', 'a1').catch(() => 0)]); // a letra das casas é desenhada numa textura
+  try { await loadSkin(tema().pecas, progresso); } catch (e) { console.warn('skin não carregou, usando as peças de reserva', e); }
   const el = palco.appendChild(document.createElement('div')); el.className = 'mesa3d';
   try { T3.init(el); } catch (e) { el.remove(); throw e; } // aparelho sem WebGL
+  await T3.lugar();
   el3 = el; el.hidden = T3.parada = Clay.visao !== '3d'; mesa.T3 = T3;
 }
 

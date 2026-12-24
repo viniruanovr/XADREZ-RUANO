@@ -5,16 +5,17 @@ import { G, Clay, cur } from './state.js';
 import { imagem } from './arte2d.js';
 import { som } from './sound.js';
 import { ligaDedo } from './mesa.js';
+import { chapado, aoTrocarTema } from './temas.js';
 
 export const T2 = { duration: 0 };
 let casas, marcas, pecas, efeitos, virado = false, mao = null, vivas = [], tempos = [];
 const div = (cl, pai) => { const e = document.createElement('div'); e.className = cl; pai?.appendChild(e); return e; };
 const lugar = i => { const x = i & 7, y = i >> 3; return virado ? [7 - x, 7 - y] : [x, y]; }, poe = (e, i) => { const [x, y] = lugar(i); e.style.left = x * 12.5 + '%'; e.style.top = y * 12.5 + '%'; };
 
-// ladrilho hidráulico chapado: barro e creme, com a flor só insinuada para não brigar com as peças
+// ladrilho hidráulico chapado, nas cores do tema, com a flor só insinuada para não brigar com as peças
 function ladrilho() {
-  let s = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    const esc = (x + y) % 2, X = x * 40, Y = y * 40, c = esc ? '#DDA377' : '#F8EACB', f = esc ? '#E6B48D' : '#F2DFB6';
+  const cor = chapado(); let s = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const esc = (x + y) % 2, X = x * 40, Y = y * 40, c = esc ? cor.escura : cor.clara, f = cor.insinua[esc ? 0 : 1];
     s += `<path d="M${X} ${Y}h40v40h-40z" fill="${c}"/><path fill="${f}" d="M${X + 20} ${Y + 6}q7 7 0 14q-7-7 0-14zM${X + 20} ${Y + 34}q7-7 0-14q-7 7 0 14zM${X + 6} ${Y + 20}q7-7 14 0q-7 7-14 0zM${X + 34} ${Y + 20}q-7-7-14 0q7 7 14 0zM${X} ${Y}h8a8 8 0 0 1-8 8zM${X + 40} ${Y}h-8a8 8 0 0 0 8 8zM${X} ${Y + 40}h8a8 8 0 0 0-8-8zM${X + 40} ${Y + 40}h-8a8 8 0 0 1 8-8z"/>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" shape-rendering="geometricPrecision">${s}</svg>`;
@@ -25,6 +26,7 @@ function coordenadas() {
 }
 T2.init = el => {
   T2.el = el; const q = div('quadro', el); casas = div('casas', q); casas.innerHTML = ladrilho(); marcas = div('camada', casas); pecas = div('camada', casas); efeitos = div('camada', casas); coordenadas(); ligaDedo(casas, vista);
+  aoTrocarTema(() => { casas.firstChild.outerHTML = ladrilho(); });
 };
 T2.portrait = imagem;
 T2.setSide = b => { virado = !!b; coordenadas(); T2.render(); };

@@ -3,6 +3,8 @@ import { abreSala } from './online.js';
 import { ligaApp, app } from './aparelho.js';
 import { initialState, legalMoves, applyMove, inCheck, posKey, toSAN, insufficient, bestMove, opp } from './engine.js';
 import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
+import { TEMAS, tema, trocaTema, pintaTela } from './temas.js';
+import { letreiro, logo, simbolo } from './marca.js';
 import { mesa } from './mesa.js';
 import { imagem } from './arte2d.js';
 import { ligaTeclas } from './teclas.js';
@@ -208,7 +210,9 @@ function newGame() {
   G.sel = G.foco = -1; G.over = null;
   $('endModal').classList.remove('on'); $('promoModal').classList.remove('on');
   clearTimeout(viraJa); if (G.mode === 'dupla') G.human = 'w'; if (G.mode !== 'online') G.flipped = G.human === 'b';
-  drawCoords(); render(); save(); maybeCpu();
+  drawCoords(); render(); save();
+  if (G.mode !== 'online' && Clay.visao === '3d' && mesa.T3) S.pauseUntil = performance.now() + mesa.T3.abertura();
+  maybeCpu();
 }
 function undo() {
   if (!G.moves.length || G.mode==='online' || Clay.mode==='competitive' || Clay.lab || $('promoModal').classList.contains('on')) return;
@@ -283,10 +287,19 @@ function legend() {
   $('legend').innerHTML = info.map(([k, a, b]) => `<figure><img src="${imagem('w' + k)}" alt=""><b>${a}</b><small>${b}</small></figure>`).join('');
   // figurinhas dos menus; "p", "n" e "q" são os adversários
   document.querySelectorAll('[data-peca]').forEach(i => { const p = i.dataset.peca; i.src = imagem(p.length > 1 ? p : 'b' + p); });
-  // o time em campo na capa, em volta do círculo do meio
-  $('time').innerHTML = [['wp', 8, 62], ['wn', 25, 27], ['wq', 50, 14], ['br', 75, 27], ['bb', 92, 62], ['wk', 50, 56]].map(([c, x, y], i) => `<img src="${imagem(c)}" alt="" style="left:${x}%;top:${y}%;animation-delay:${i * 70}ms">`).join('');
+  // as peças na capa, pousadas em zigue-zague em cima do nome
+  $('time').innerHTML = [['wp', 9, 66], ['wn', 25, 36], ['wk', 42, 62], ['bq', 59, 34], ['br', 75, 62], ['bb', 91, 36]].map(([c, x, y], i) => `<img src="${imagem(c)}" alt="" style="left:${x}%;top:${y}%;animation-delay:${i * 70}ms">`).join('');
 }
 
+
+// ---------- lugares (temas) ----------
+function lugares() {
+  document.querySelectorAll('[data-logo]').forEach(e => { e.innerHTML = e.dataset.logo === 'letreiro' ? letreiro : logo; });
+  $('lugares').innerHTML = Object.entries(TEMAS).map(([id, t]) => `<button type="button" role="radio" class="lugar" data-tema="${id}"><img src="${import.meta.env.BASE_URL + t.foto}" alt="" loading="lazy"><i>${simbolo(t.marca)}</i><span><b>${t.nome}</b><small>${t.diz}</small></span></button>`).join('');
+  const pinta = () => { const t = tema(); document.querySelectorAll('.lugar').forEach(b => b.setAttribute('aria-checked', TEMAS[b.dataset.tema] === t)); $('goLugar').innerHTML = `<img src="${import.meta.env.BASE_URL + t.foto}" alt=""><span><small>Onde vai ser hoje?</small>${t.nome}</span><em>Trocar</em>`; };
+  $('lugares').onclick = e => { const b = e.target.closest('.lugar'); if (!b) return; trocaTema(b.dataset.tema); pinta(); $('ondeJogar').close(); };
+  $('goLugar').onclick = $('ajLugar').onclick = () => { $('settings').close(); $('ondeJogar').showModal(); }; pinta();
+}
 
 // ---------- menu inicial ----------
 function showStart(view) {
@@ -413,7 +426,7 @@ window.voltar = () => {
 
 // ---------- início ----------
 async function start() {
-  boot(); load(); legend(); syncControls(); ligaApp();
+  pintaTela(); lugares(); boot(); load(); legend(); syncControls(); ligaApp();
   const codigo = new URLSearchParams(location.search).get('sala');
   // o menu aparece na hora; o tabuleiro vai chegando por trás. Em aparelho que não abre o 3D, o 2D entra sozinho
   const abriu = () => { document.body.classList.add('pronta'); if (mesa.T3) { mesa.T3.coberta = $('startModal').classList.contains('on'); mesa.T3.lenta = sugere2d; } $('loading').hidden = true; mostraVisao(); };
