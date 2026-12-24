@@ -48,7 +48,7 @@ public class Tela extends Activity {
   }
 
   private void abreTela(Intent i) {
-    web = new WebView(this); web.setBackgroundColor(0xFFF8E9CC); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setHapticFeedbackEnabled(false);
+    web = new WebView(this); web.setBackgroundColor(0xFFFF5470); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setHapticFeedbackEnabled(false);
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setSupportZoom(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false);
     web.setWebChromeClient(new WebChromeClient()); web.setWebViewClient(new Cliente()); web.addJavascriptInterface(new Ponte(), "XadrezimApp");
     setContentView(web); telaCheia(); web.loadUrl(endereco(i));
