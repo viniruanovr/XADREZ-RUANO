@@ -33,9 +33,15 @@ Para criar outro (Golden City, por exemplo):
 3. O ambiente é uma função em `src/cenario.js`, que devolve o grupo 3D, a luz e o que se mexe. A praça serve de modelo: um 360 do Blender projetado no chão (`praca-360.webp`), a mesa em GLB e a luz do sol. O material chamado `time` da mesa recebe a cor de quem joga.
 4. O 360 também ilumina e reflete nas peças nas qualidades alta e média (`reflete`). Na leve fica só a luz simples, sem folhas nem pétalas caindo.
 
+## Cores dos times
+Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem `nome.webp` (Amarelo) e `nome-vermelho.webp`.
+- `tools/pintura/mapa.py` diz em que ponto da peça fica cada pixel da textura; `tools/pintura/pintar.py` usa isso para pintar por parte (tampa, borda do vaso, ponta da asa) sem mexer na escultura. As texturas de origem ficam fora do Git, em `xadrez-brasil/identidade/texturas-originais`.
+- `src/enfeites.js`: o pelo do caramelo Vermelho e a gola de bandeirinhas da onça, montados na hora. Ligados pelo campo `enfeite` do `skin.json`.
+- Cores que acompanham o time fora da textura: disco (`TEAM3`), pálpebras (`rosto.js`), penas soltas (`particulas.js`), bag (`duplas.js`), 2D (`arte2d.js`) e mesa (`temas.js`).
+
 ## Colocar uma peça nova
 1. `npx gltfpack -i peca.obj -o alta.glb -si 0.2 -noq`
-2. `python tools/converter-peca.py alta.glb basecolor.jpg saida nome 11000` (precisa de trimesh, xatlas, fast-simplification, scipy e pillow). A faixa amarela vira verde no outro time.
+2. `python tools/converter-peca.py alta.glb basecolor.jpg saida nome 11000` (precisa de trimesh, xatlas, fast-simplification, scipy e pillow). O outro time sai de `tools/pintura/pintar.py`.
 3. `npx gltfpack -i saida/nome.raw.glb -o nome.glb -kn -vtf`
 4. Copie `nome.glb` e os três `.webp` para a skin e acrescente a peça no `skin.json`.
 

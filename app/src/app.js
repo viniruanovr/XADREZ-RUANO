@@ -12,8 +12,8 @@ import { sfx, tone } from './sound.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
 // ===== Interface do jogo =====
-const TEAM_NAME = { w: 'Amarelo', b: 'Verde' };
-const TEAM_COL = { w: '#F2C230', b: '#12994A' };
+const TEAM_NAME = { w: 'Amarelo', b: 'Vermelho' };
+const TEAM_COL = { w: '#F2C230', b: '#D3132B' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
 // quem está do outro lado: contra o computador, cada nível é um personagem
 const RIVAL = [['Caramelo', 'do Caramelo', 'O Caramelo'], ['Motoboy', 'do Motoboy', 'O Motoboy'], ['Onça', 'da Onça', 'A Onça']];

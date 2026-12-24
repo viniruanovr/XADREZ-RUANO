@@ -16,18 +16,18 @@ const bump = (t, a, b, c, d) => rampa(t, a, b) * (1 - rampa(t, c, d)), EUL = new
 // ---------- adereços ----------
 const cubo = () => G1('cuboLiso', () => new THREE.BoxGeometry(1, 1, 1)), bloco = (c, x, y, z, a, b, d) => mesh(cubo(), c, x, y, z, a, b, d);
 const cano = (r1, r2, h, c, x = 0, y = 0, z = 0) => mesh(G1(`cano${r1}_${r2}_${h}`, () => new THREE.CylinderGeometry(r1, r2, h, 22)), c, x, y, z);
-const grupo = (...m) => { const g = new THREE.Group(); g.add(...m); return g; };
+const grupo = (...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); return g; };
 export const graveto = () => { const g = grupo(cano(.028, .034, .34, '#8a5a2e'), cano(.014, .018, .12, '#8a5a2e', .04, .07)); g.children[0].rotation.z = g.children[1].rotation.z = PI / 2; g.children[1].rotation.z = .9; return g; };
 const bola = () => { const a = ball(.095, '#f5ce2e', 0, 0, 0), b = mesh(G1('risco', () => new THREE.TorusGeometry(.089, .018, 10, 26)), '#c83d24'); return grupo(a, b); };
 const tigela = () => grupo(cano(.17, .12, .09, '#c83d24', 0, .045), cano(.145, .145, .012, '#6fcfea', 0, .092));
 const meia = () => grupo(bloco('#fff1d8', 0, 0, 0, .10, .075, 1), bloco('#c83d24', 0, .002, .22, .105, .08, .10), bloco('#16845b', 0, .002, -.05, .105, .08, .10), bloco('#c83d24', 0, .002, -.32, .105, .08, .10));
 const osso = () => grupo(bloco('#fff0d2', 0, 0, 0, .19, .055, .055), ...[-.1, .1].flatMap(x => [-.032, .032].map(y => ball(.045, '#fff0d2', x, y, 0))));
-const pena = () => { const m = ball(.17, '#1f52c0', 0, 0, 0), h = bloco('#ffd24a', 0, 0, 0, .012, .012, .40); m.scale.set(.045, .016, .17); return grupo(m, h); };
+const pena = time => { const m = ball(.17, time === 'b' ? '#d8182b' : '#2a72cf', 0, 0, 0), h = bloco('#ffd24a', 0, 0, 0, .012, .012, .40); m.scale.set(.045, .016, .17); return grupo(m, h); };
 // bag térmica do motoboy: quatro abas em cima, faixa refletiva e o garfo e a faca na frente; abre(0 a 1)
-function bag(l = .56, h = .50) {
-  const c = '#c9281c', d = '#8f1d14', prata = '#e9edf0', g = new THREE.Group(), t = .026; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t), bloco(prata, x * (l / 2 + .015), h * .84, z * (l / 2 + .015), x ? .006 : l + t, .035, x ? l + t : .006));
+function bag(time, l = .56, h = .50) {
+  const [c, d, k] = time === 'b' ? ['#d3132b', '#8e0f22', '#fff1d8'] : ['#ffcb00', '#c79200', '#2b2524'], prata = '#e9edf0', g = new THREE.Group(), t = .026; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t), bloco(prata, x * (l / 2 + .015), h * .84, z * (l / 2 + .015), x ? .006 : l + t, .035, x ? l + t : .006));
   const abas = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => { const q = new THREE.Group(); q.position.set(x * l / 2, h, z * l / 2); q.add(bloco(c, -x * l / 4, 0, -z * l / 4, x ? l / 2 : l - .03, t, x ? l - .03 : l / 2)); g.add(q); return { q, x, z }; });
-  const f = l / 2 + .016, k = '#fff1d8'; g.add(bloco(k, .07, h * .40, f, .028, .24, .008), bloco(k, .08, h * .52, f, .045, .12, .008), bloco(k, -.07, h * .34, f, .024, .18, .008), bloco(k, -.07, h * .50, f, .10, .024, .008)); for (const x of [-.11, -.07, -.03]) g.add(bloco(k, x, h * .60, f, .018, .09, .008));
+  const f = l / 2 + .016; g.add(bloco(k, .07, h * .40, f, .028, .24, .008), bloco(k, .08, h * .52, f, .045, .12, .008), bloco(k, -.07, h * .34, f, .024, .18, .008), bloco(k, -.07, h * .50, f, .10, .024, .008)); for (const x of [-.11, -.07, -.03]) g.add(bloco(k, x, h * .60, f, .018, .09, .008));
   const ziper = bloco('#ffd24a', 0, h + .016, 0, .03, .008, l + .02); g.add(ziper);
   g.userData.abre = e => { for (const { q, x, z } of abas) q.rotation.set(-z * -2.2 * e, 0, -x * 2.2 * e); ziper.visible = e < .02; }; g.userData.abre(0); return g;
 }
@@ -49,7 +49,7 @@ function cancela() { const g = grupo(cano(.035, .045, .52, '#8a5533', 0, .26)), 
 const flor = () => { const g = grupo(cano(.012, .014, .16, '#3f8b46', 0, .08), ball(.032, '#ffc928', 0, .17, 0)); for (let i = 0; i < 5; i++) { const a = i * PI * .4, m = ball(.034, ['#e8567a', '#ff9fb6', '#f7f0ff'][i % 3], .045 * cos(a), .17, .045 * sin(a)); g.add(m); } return g; };
 
 // ---------- ferramentas ----------
-// { a: ator capturado, yaw, S: escala do tabuleiro, p: casa, golpe, lado: direções, quem(): onde está quem captura, i, poe(objeto) }
+// { a: ator capturado, time: de quem captura, yaw, S: escala do tabuleiro, p: casa, golpe, lado: direções, quem(): onde está quem captura, i, poe(objeto) }
 export function prepara(c) {
   const z = new THREE.Vector3(), { a } = c;
   c.alt = a.alt; c.antes = espera(a, c.yaw, c.i, c.p, c.quem); c.rumo = atan2(c.lado.x, c.lado.z); c.rumoG = atan2(c.golpe.x, c.golpe.z);
@@ -94,7 +94,7 @@ function susto(c, alto = .78, ondas = 0) {
 }
 // bag aberta e cheirosa: gato nenhum resiste. Pula dentro, as abas fecham e a bag vai embora aos pulinhos
 function pulaNaBag(c) {
-  const m = c.poe(bag()), D = .60;
+  const m = c.poe(bag(c.time)), D = .60;
   return w => {
     const nasce = rampa(w, -.62, -.44), u = sat((w + .10) / .34), dentro = w > .24, fecha = rampa(w, .22, .34), h = max(0, w - .40), pulo = h > 0 ? abs(sin(h * 15)) * .16 : 0, e = 1 - rampa(w, .62, .80);
     if (w < -.10) c.antes(w); else { c.inteira(); c.a.b.aplica(c.a.f.parada({}, 1500, .016, 1, null, 'escolhida')); const k = 1 - .42 * rampa(w, 0, .22); c.corpo(D * u, .50 * 4 * u * (1 - u) + (1 - u) * 0 - .06 * u, 0, volta(c.rumo - c.yaw) * rampa(w, -.10, .06) * (1 - rampa(w, .1, .3)), 0, 0, k); c.a.corpo.visible = !dentro || fecha < .8; c.base(w); }
@@ -114,7 +114,7 @@ function cortina(c) {
 function sacode(c) { const f = foge(c.a, c.yaw, c.S, c.lado); return w => { if (w < -.03) return c.antes(w); f(max(0, w - .16)); const k = bump(w, 0, .04, .26, .40); c.a.corpo.rotation.z += .20 * k * sin(w * 62); c.a.corpo.rotation.y += .22 * k * sin(w * 47); c.base(w); }; }
 // a pena desce dançando até o nariz: atchim
 function espirra(c) {
-  const f = foge(c.a, c.yaw, c.S, c.lado), m = c.poe(pena()), b = new THREE.Vector3(), q = new THREE.Vector3();
+  const f = foge(c.a, c.yaw, c.S, c.lado), m = c.poe(pena(c.time)), b = new THREE.Vector3(), q = new THREE.Vector3();
   return w => {
     if (w < 0) { c.antes(w); const k = rampa(w, -.30, -.05); c.a.corpo.rotation.x = -.16 * k; c.a.corpo.scale.y *= 1 + .07 * k; } else { f(max(0, w - .16)); const u = sat(w / .20); c.a.corpo.rotation.x += .42 * sin(PI * u); c.a.corpo.scale.y *= 1 - .16 * sin(PI * u); c.base(w); }
     c.boca(b, .24); const u = rampa(w, -.72, -.10);

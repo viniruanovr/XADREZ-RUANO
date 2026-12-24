@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonaBoneco } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
+import { ENFEITES } from './enfeites.js';
+
 export const SKIN = { id: null, nome: '', models: {} };
 const base = import.meta.env.BASE_URL + 'skins/';
 
@@ -25,13 +27,13 @@ export async function loadSkin(id, onProgress = () => {}) {
   await Promise.all(list.map(async ([key, p]) => {
     try {
       const [g, w, b, n] = await Promise.all([
-        gltf.loadAsync(dir + p.arquivo + '.glb'), map(p.arquivo + '.webp', true), map(p.arquivo + '-verde.webp', true), map(p.arquivo + '-n.webp')
+        gltf.loadAsync(dir + p.arquivo + '.glb'), map(p.arquivo + '.webp', true), map(p.arquivo + '-vermelho.webp', true), map(p.arquivo + '-n.webp')
       ]);
       const mat = m => new THREE.MeshStandardMaterial({ map: m, normalMap: n, normalMapType: p.boneco ? THREE.TangentSpaceNormalMap : THREE.ObjectSpaceNormalMap, roughness: .82, metalness: 0 });
-      const m = models[key] = { scene: g.scene, altura: p.altura, boneco: p.boneco, mats: { w: mat(w), b: mat(b) } };
+      const m = models[key] = { scene: g.scene, altura: p.altura, boneco: p.boneco, enfeite: p.enfeite, mats: { w: mat(w), b: mat(b) } };
       // corpo usado só para correr; sem ele a peça ainda joga, deslizando
       if (p.corrida) {
-        const f = p.corrida, [c, cw, cb, cn] = await Promise.all([gltf.loadAsync(dir + f + '.glb'), map(f + '.webp', true), map(f + '-verde.webp', true), map(f + '-n.webp')]);
+        const f = p.corrida, [c, cw, cb, cn] = await Promise.all([gltf.loadAsync(dir + f + '.glb'), map(f + '.webp', true), map(f + '-vermelho.webp', true), map(f + '-n.webp')]);
         const pele = t => new THREE.MeshStandardMaterial({ map: t, normalMap: cn, roughness: .82, metalness: 0 });
         m.corrida = { scene: c.scene, mats: { w: pele(cw), b: pele(cb) } };
       }
@@ -48,12 +50,14 @@ export function skinPiece(code) {
   const g = m.boneco ? clonaBoneco(m.scene) : m.scene.clone();
   g.userData.boneco = m.boneco;
   g.traverse(o => { if (o.isMesh) { o.material = m.mats[code[0]]; o.castShadow = o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
+  ENFEITES[m.enfeite?.[code[0]]]?.(g, code[0]);
   g.scale.multiplyScalar(m.altura);
   return g;
 }
 export function skinCorrida(code) {
-  const c = SKIN.models[code[1]]?.corrida; if (!c) return null;
+  const m = SKIN.models[code[1]], c = m?.corrida; if (!c) return null;
   const g = clonaBoneco(c.scene); g.name = 'corredora';
   g.traverse(o => { if (o.isMesh) { o.material = c.mats[code[0]]; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+  ENFEITES[m.enfeite?.[code[0]]]?.(g, code[0]);
   return g;
 }

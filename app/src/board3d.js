@@ -69,7 +69,7 @@ function makePiece(code) {
   o.children[0].rotation.set(0, o.userData.yaw, 0, 'YXZ');
   if (o.userData.boneco) {
     const corpo = o.getObjectByName('corpo'), escultura = corpo.getObjectByName('escultura'), f = FICHAS[o.userData.boneco], b = new Boneco(escultura, f.molde), corre = corpo.getObjectByName('corredora');
-    atores.set(o, { f, b, corpo, escultura, corre, c: corre && new Boneco(corre, f.corrida), rosto: rosto(o.userData.boneco, b.osso), ped: o.getObjectByName('pedestal'), alt: corpo.scale.y, mem: {} });
+    atores.set(o, { f, b, corpo, escultura, corre, c: corre && new Boneco(corre, f.corrida), rosto: rosto(o.userData.boneco, b.osso, code[0]), ped: o.getObjectByName('pedestal'), alt: corpo.scale.y, mem: {} });
     // o toque usa um cilindro simples: a malha com ossos é cara de testar e muda de lugar
     o.traverse(m => { if (m.isMesh && m.name !== 'alvo') m.raycast = () => {}; });
     b.aplica(f.sentada); atores.get(o).rosto?.();
@@ -242,7 +242,7 @@ function loop(t) {
   if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
-  lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0);
+  lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0, camera.position);
   const ab = abertura(t), th = cam.theta + ab * .55, ph = cam.phi + ab * .56;
   const r = (cam.radius - zoom) * (1 + .27 * Math.abs(Math.sin(2 * cam.theta))) * Math.max(1, 1 / camera.aspect) * 1.035 * (1 + ab * .3); // de quina o tabuleiro é mais largo: afasta para caber
   balanca();
@@ -451,7 +451,7 @@ const poe=t=>{
   if(corre){escultura.visible=!q.corre;corre.visible=q.corre}(q.corre?c:b).aplica(q.pose);if(!coroa)return;const onde=q.corre?correndo:noAlto;if(coroa.parent!==onde.cabeca)onde.cabeca.add(coroa);return onde;
 };
 const solta=coroa&&ensaiaCoroa(coroa,poe,bote?vaiAte:cena.dur,altura,f.eixo);
-const chuva=!bote&&cena.particulas?.length&&Clay.fx?particulas(cena.particulas,A,rumo):null;if(chuva)fx.add(chuva.grupo);
+const chuva=!bote&&cena.particulas?.length&&Clay.fx?particulas(cena.particulas,A,rumo,o.userData.code[0]):null;if(chuva)fx.add(chuva.grupo);
 const bola=cena.objeto&&Clay.fx?S(.095,COL.yellow,0,0,0):null;if(bola){bola.add(Tor(.93,.2,COL.red,0,0,0));fx.add(bola)}
 return {ms,dur,rumo:u,hit:cena.hit/dur,poe:t=>{
   const s=Math.max(0,tempo(t));const onde=poe(s);chuva?.anda(s);if(coroa)solta(s,onde.base);
@@ -568,7 +568,7 @@ const SONS_XEQUE={p:[[.18,'late'],[.36,'late']],n:[[.16,'bi'],[.34,'bi']],b:[[.2
 function ameaca(o,de,rei){
   const r=pieceObjs.get(rei),k=o.userData.code[1],a=atores.get(o),ar=atores.get(r),A=sqPos(de),B=sqPos(rei),perto=k==='q'&&a&&Math.max(Math.abs((de&7)-(rei&7)),Math.abs((de>>3)-(rei>>3)))===1,giro=Math.atan2(B.x-A.x,B.z-A.z)-o.userData.yaw,vira=Math.atan2(Math.sin(giro),Math.cos(giro)),dur=k==='q'?1.05:.80;
   if(!a||!ar)return{ms:0,anda:fim=>fim()};
-  const susto=(ms,voo,fim)=>{r.userData.anim=true;const estava=ar.mem.v&&new Float32Array(ar.mem.v);const penas=particulas(Array.from({length:voo?7:3},(_,i)=>({tipo:'pena',t:.30*ms/1000+.04*i,vida:1,p:[0,1.15,0],v:[1.4*(acaso(i)-.5),.7,1.4*(acaso(i+5)-.5)],g:3,ar:2.4,r:.08,gira:4})),B,0);fx.add(penas.grupo);let g=false;tweens.push({dur:ms,fn:t=>{if(!r.userData.anim)r.userData.anim=true;sustoDoRei(ar,t,ms/1000,voo,estava);penas.anda(t*ms/1000);if(!g&&t>.26){g=true;if(t<1)som(voo?'asa':'grito')}},done(){penas.fim();r.userData.anim=false;fim()}})};
+  const susto=(ms,voo,fim)=>{r.userData.anim=true;const estava=ar.mem.v&&new Float32Array(ar.mem.v);const penas=particulas(Array.from({length:voo?7:3},(_,i)=>({tipo:'pena',t:.30*ms/1000+.04*i,vida:1,p:[0,1.15,0],v:[1.4*(acaso(i)-.5),.7,1.4*(acaso(i+5)-.5)],g:3,ar:2.4,r:.08,gira:4})),B,0,r.userData.code[0]);fx.add(penas.grupo);let g=false;tweens.push({dur:ms,fn:t=>{if(!r.userData.anim)r.userData.anim=true;sustoDoRei(ar,t,ms/1000,voo,estava);penas.anda(t*ms/1000);if(!g&&t>.26){g=true;if(t<1)som(voo?'asa':'grito')}},done(){penas.fim();r.userData.anim=false;fim()}})};
   if(perto){
     const L=A.distanceTo(B),ms=duracao(a.f.cena(L,1,0,'k',vira).hit*1.9+.152);
     return{ms,anda:fim=>{let n=2;const junta=()=>{if(!--n){fx.clear();fim()}},c=cenaBoneco(o,de,rei,{cap:'wk'},0,junta,true);som('ruge');c.poe(0);tweens.push({dur:c.ms,fn:c.poe,done:c.fim});susto(c.ms,true,junta)}};
@@ -642,9 +642,9 @@ if(m){
     // cada peça capturada sai do seu jeito, para o lado de quem chegou; algumas duplas têm cena só delas
     if(golpe&&atores.get(victim)&&Clay.fx){
       const a=atores.get(victim),y=victim.userData.yaw,quem=()=>foco||p,presente=encontro?.petisco?.()||(encontro?.castanha?castanha():dupla==='np'?petisco():null);
-      const ctx=encontro?.cena&&prepara({a,yaw:y,S:SCALE,p,golpe,lado:lateral,quem,i:m.to,poe:x=>{x.traverse(q=>{q.raycast=()=>{}});fx.add(x);return x}}),proprio=ctx&&encontro.cena(ctx);
+      const ctx=encontro?.cena&&prepara({a,time:m.piece[0],yaw:y,S:SCALE,p,golpe,lado:lateral,quem,i:m.to,poe:x=>{x.traverse(q=>{q.raycast=()=>{}});fx.add(x);return x}}),proprio=ctx&&encontro.cena(ctx);
       const sai=proprio||(presente?ganhaPetisco(victim,p,lateral,quem,presente):k==='n'?perdeEquilibrio(victim,p,lateral):k==='b'?vasoRola(a,y,SCALE,lateral,golpe):k==='r'?filtroGira(a,y,SCALE,lateral,golpe):foge(a,y,SCALE,lateral));
-      const antes=proprio||presente||k==='n'?null:espera(a,y,m.to,p,quem),adianta=presente?.28:0,lista=proprio?partesDaDupla(encontro,hit*seg,acaso,sinal):presente?[]:restos(k,hit*seg,acaso,sinal),chuva=lista.length?particulas(lista,p,Math.atan2(golpe.x,golpe.z)):null;if(chuva)fx.add(chuva.grupo);
+      const antes=proprio||presente||k==='n'?null:espera(a,y,m.to,p,quem),adianta=presente?.28:0,lista=proprio?partesDaDupla(encontro,hit*seg,acaso,sinal):presente?[]:restos(k,hit*seg,acaso,sinal),chuva=lista.length?particulas(lista,p,Math.atan2(golpe.x,golpe.z),m.piece[0]):null;if(chuva)fx.add(chuva.grupo);
       const sons=(encontro?.sons||[[0,{p:'late',n:'tomba',b:'terra',r:'agua',q:'pulo'}[k]],...(k==='r'?[[0,'tampa']]:[])]).slice().sort((a,b)=>a[0]-b[0]);let n=0;
       tweens.push({dur:ms,fn:t=>{const w=(t-hit)*seg;if(antes&&w<-.03)antes(w);else sai(w+adianta);chuva?.anda(t*seg);while(n<sons.length&&w>=sons[n][0]){const q=sons[n++][1];if(t<1)som(q)}},done:()=>{chuva?.fim();solta(victim);pieceLayer.remove(victim)}});
     }

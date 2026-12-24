@@ -38,7 +38,7 @@ const novo = (code, i, cl = '') => { const e = div('botao ' + code[1] + ' ' + cl
 // anima e guarda, para dar para pular tudo de uma vez
 function move(e, quadros, op) { const a = e.animate(quadros, { fill: 'backwards', ...op }); vivas.push(a); a.onfinish = () => { vivas = vivas.filter(x => x !== a); op.fim?.(); }; return a; }
 const depois = (ms, f) => { const t = setTimeout(() => { tempos.splice(tempos.indexOf(t), 1); f(); }, ms); tempos.push(t); };
-const RASTRO = { p: '#C9743A', n: '#E0402C', b: '#2F7A45', r: '#49B8DC', q: '#EBAA3F', k: '#1F55C4' };
+const RASTRO = { wn: '#F5C22B', bk: '#D8232F', p: '#C9743A', n: '#E0402C', b: '#2F7A45', r: '#49B8DC', q: '#EBAA3F', k: '#1F55C4' };
 
 /* anim = [[de, para], ...] do último lance; solto = a peça foi arrastada e já está em cima da casa */
 T2.render = function (anim, _, solto) {
@@ -56,7 +56,7 @@ T2.render = function (anim, _, solto) {
       const q = calmo ? [{ transform: `translate(${dx}%,${dy}%)` }, { transform: 'none' }] : k === 'n' && dono ? [{ transform: `translate(${dx}%,${dy}%)` }, { transform: `translate(${meio[0]}%,${meio[1]}%) scale(1.1) rotate(${dx > 0 ? -14 : 14}deg)`, offset: .56 }, { transform: 'scale(.95)', offset: .88 }, { transform: 'none' }]
         : [{ transform: `translate(${dx}%,${dy}%)` }, { transform: `translate(${dx * .42}%,${dy * .42}%) scale(${alto})`, offset: .45 }, { transform: 'scale(.94)', offset: .86 }, { transform: 'none' }];
       move(e, q, { duration: ms, easing: m.cap && !calmo ? 'cubic-bezier(.5,0,.6,1)' : 'cubic-bezier(.3,.1,.25,1)', fim: () => { e.style.zIndex = ''; } }); if (dono) hit = ms * (calmo ? .7 : .74);
-      if (!calmo && Clay.fx && !(k === 'n' && dono)) { const r = div('rastro', efeitos), L = Math.hypot(dx, dy) / 100; r.style.cssText = `left:${(ax + .5) * 12.5}%;top:${(ay + .5) * 12.5 - 2.4}%;width:${L * 12.5}%;transform-origin:0 50%;rotate:${Math.atan2(-dy, -dx)}rad;background:linear-gradient(90deg,transparent,${RASTRO[st.bd[para][1]]}99)`; move(r, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: .8, transform: 'none', offset: .6 }, { opacity: 0, transform: 'none' }], { duration: ms * 1.4, fill: 'both', fim: () => r.remove() }); }
+      if (!calmo && Clay.fx && !(k === 'n' && dono)) { const r = div('rastro', efeitos), L = Math.hypot(dx, dy) / 100; r.style.cssText = `left:${(ax + .5) * 12.5}%;top:${(ay + .5) * 12.5 - 2.4}%;width:${L * 12.5}%;transform-origin:0 50%;rotate:${Math.atan2(-dy, -dx)}rad;background:linear-gradient(90deg,transparent,${RASTRO[st.bd[para]] || RASTRO[st.bd[para][1]]}99)`; move(r, [{ opacity: 1, transform: 'scaleX(0)' }, { opacity: .8, transform: 'none', offset: .6 }, { opacity: 0, transform: 'none' }], { duration: ms * 1.4, fill: 'both', fim: () => r.remove() }); }
     }
     let total = solto ? 170 : ms;
     if (m.cap) {
@@ -64,7 +64,7 @@ T2.render = function (anim, _, solto) {
       const casa = m.ep ? m.to + (m.piece[0] === 'w' ? 8 : -8) : m.to, v = novo(m.cap, casa, 'sai'), [ax, ay] = lugar(m.from), [bx, by] = lugar(m.to), L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, s = (m.from + m.to) % 2 ? 1 : -1, dist = 330;
       v.style.zIndex = 2; const d = calmo ? 130 : 560;
       move(v, calmo ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', opacity: 1 }, { transform: `translate(${(ux - uy * s * .55) * dist}%,${(uy + ux * s * .55) * dist - 60}%) rotate(${s * 620}deg) scale(1.25)`, opacity: 1, offset: .7 }, { transform: `translate(${(ux - uy * s * .55) * dist * 1.35}%,${(uy + ux * s * .55) * dist * 1.35}%) rotate(${s * 860}deg) scale(.5)`, opacity: 0 }], { duration: d, delay: hit, easing: 'ease-out', fill: 'both', fim: () => v.remove() });
-      if (!calmo && Clay.fx) for (let j = 0; j < 9; j++) { const f = div('faisca', efeitos), a = j * .7 + .3; f.style.left = (bx + .5) * 12.5 + '%'; f.style.top = (by + .5) * 12.5 + '%'; f.style.background = j % 3 ? '#FFC928' : RASTRO[m.cap[1]]; move(f, [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * 420 - 50}%,${Math.sin(a) * 420 - 50}%) scale(.2)`, opacity: 0 }], { duration: 380, delay: hit, easing: 'ease-out', fill: 'both', fim: () => f.remove() }); }
+      if (!calmo && Clay.fx) for (let j = 0; j < 9; j++) { const f = div('faisca', efeitos), a = j * .7 + .3; f.style.left = (bx + .5) * 12.5 + '%'; f.style.top = (by + .5) * 12.5 + '%'; f.style.background = j % 3 ? '#FFC928' : (RASTRO[m.cap] || RASTRO[m.cap[1]]); move(f, [{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * 420 - 50}%,${Math.sin(a) * 420 - 50}%) scale(.2)`, opacity: 0 }], { duration: 380, delay: hit, easing: 'ease-out', fill: 'both', fim: () => f.remove() }); }
       total = Math.max(total, hit + d * .8);
     }
     if (Clay.mode !== 'competitive') { depois(solto ? 90 : hit || ms * .8, () => som(m.cap ? 'estala' : 'clac')); if (k === 'n' && !solto && !Clay.reduce) som('acelera'); }

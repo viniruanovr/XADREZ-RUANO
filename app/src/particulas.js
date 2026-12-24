@@ -9,15 +9,17 @@ const TIPOS = {
   terra: [caco, '#7a4a2c', 1, [1, 1, 1]], monte: [esfera, '#8a5533', 1, [1, .42, 1]], folha: [esfera, '#4f8f3a', 1, [.42, .10, 1]], broto: [esfera, '#79b34a', 1, [.20, 1, .34]],
   pena: [esfera, '#1f52c0', 1, [.24, .06, 1]], poeira: [esfera, '#ecd9ad', .55, [1, .8, 1]], fagulha: [esfera, '#ffd24a', .95, [1, 1, 1]]
 };
+// a pena tem a cor da arara de cada time
+const PENA = { w: '#2a72cf', b: '#d8182b' };
 const tinta = {}, O = new THREE.Object3D(), sat = x => Math.min(1, Math.max(0, x));
 
 /* lista: { tipo, t: quando nasce, vida, p: [ao longo do caminho, altura, para o lado], v: velocidade, g: gravidade, r: tamanho, gira, fica: nasce e murcha no lugar }
    o grupo fica na casa de origem, com o eixo z apontando para onde a peça vai */
-export function particulas(lista, A, rumo) {
+export function particulas(lista, A, rumo, time = 'w') {
   const g = new THREE.Group(), malhas = []; g.position.copy(A); g.rotation.y = rumo;
   for (const k in TIPOS) {
-    const l = lista.filter(q => q.tipo === k); if (!l.length) continue; const [geo, cor, op, forma] = TIPOS[k];
-    const m = new THREE.InstancedMesh(geo(), tinta[k] ||= new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: op < 1 ? .38 : .06, roughness: op < 1 ? .25 : .8, transparent: op < 1, opacity: op, depthWrite: op === 1 || k === 'agua' }), l.length); m.frustumCulled = false; m.castShadow = op === 1; m.raycast = () => {}; g.add(m); malhas.push([m, l, forma]);
+    const l = lista.filter(q => q.tipo === k); if (!l.length) continue; const [geo, base, op, forma] = TIPOS[k], cor = k === 'pena' ? PENA[time] : base, qual = k + cor;
+    const m = new THREE.InstancedMesh(geo(), tinta[qual] ||= new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: op < 1 ? .38 : .06, roughness: op < 1 ? .25 : .8, transparent: op < 1, opacity: op, depthWrite: op === 1 || k === 'agua' }), l.length); m.frustumCulled = false; m.castShadow = op === 1; m.raycast = () => {}; g.add(m); malhas.push([m, l, forma]);
   }
   const tudo = {
     grupo: g,

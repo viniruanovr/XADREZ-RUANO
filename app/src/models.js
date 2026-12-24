@@ -9,7 +9,7 @@ const COL = {
   jacket: '#3B3B3F', ocre: '#D9902F', ocreL: '#F6DDA8', bark: '#7A4424', barkL: '#A9663A',
   blue: '#164BA5', blueD: '#16307E', branch: '#B5582F', yellow: '#F5CE2E', grey: '#8A8A90'
 };
-const TEAM3 = { w: { c: '#FFC928', l: '#FFE58A' }, b: { c: '#16845B', l: '#5FCB82' } };
+const TEAM3 = { w: { c: '#FFC928', l: '#FFE58A' }, b: { c: '#D3132B', l: '#F2606E' } };
 
 // ---------- ajudantes de modelagem ----------
 const mats = {};

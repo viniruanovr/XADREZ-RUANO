@@ -1,6 +1,6 @@
 // ===== Motor de xadrez: regras completas + IA alfa-beta =====
 // Tabuleiro: array de 64, índice = linha*8 + coluna, linha 0 = 8ª fileira.
-// Peça: 'w'|'b' + 'p','n','b','r','q','k'  (w = time Amarelo, b = time Verde)
+// Peça: 'w'|'b' + 'p','n','b','r','q','k'  (w = time Amarelo, b = time Vermelho)
 const FILES = 'abcdefgh';
 const sqName = i => FILES[i & 7] + (8 - (i >> 3));
 const N_OFF = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];

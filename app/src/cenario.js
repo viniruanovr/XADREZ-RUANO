@@ -62,10 +62,10 @@ async function praca(tema) {
   return {
     grupo: g, vasos: [], ceu, nevoa: null,
     // calmo = efeitos desligados ou aparelho fraco: tudo no lugar, sem animar
-    anda(t, calmo) {
+    anda(t, calmo, olho) {
       petalas.visible = !calmo; for (const f of galhos) f.visible = !calmo; if (calmo) return; const s = t / 1000;
       galhos.forEach((f, i) => { f.rotation.z = Math.sin(s * .9 + i) * .09; f.position.y = 17 + i * .5 + Math.sin(s * .6 + i * 2) * .35; });
-      cai.forEach((p, i) => { voa.position.set(p.x + Math.sin(s * .8 + i) * 1.2, 15 - (s * p.v + p.f) % 33, p.z + Math.cos(s * .6 + i)); voa.rotation.set(s * 1.3 + i, s + i, i); voa.updateMatrix(); petalas.setMatrixAt(i, voa.matrix); }); petalas.instanceMatrix.needsUpdate = true;
+      /* some perto da câmera, para não tapar o jogo */ cai.forEach((p, i) => { voa.position.set(p.x + Math.sin(s * .8 + i) * 1.2, 15 - (s * p.v + p.f) % 33, p.z + Math.cos(s * .6 + i)); voa.rotation.set(s * 1.3 + i, s + i, i); voa.scale.setScalar(Math.max(1e-4, Math.min(1, voa.position.distanceTo(olho) / 4 - 1.2))); voa.updateMatrix(); petalas.setMatrixAt(i, voa.matrix); }); petalas.instanceMatrix.needsUpdate = true;
     },
     lado(c) { for (const m of doTime) m.color.set(mesa.time[c]); if (arte && (c === 'w' ? arteW : arteB)) arte.map = c === 'w' ? arteW : arteB; },
     solta() { joga(g); arteW?.dispose(); arteB?.dispose(); },

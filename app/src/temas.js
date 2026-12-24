@@ -6,12 +6,12 @@ import { Clay, guardaAjustes } from './state.js';
 const azulejo = { escura: '#1C4E93', clara: '#F3E8D0', flor: '#F3E8D0', miolo: '#1C4E93', moldura: '#4A2A18', friso: '#F1B92B', letra: '#FFF1D6', insinua: ['#2A5DA5', '#EADDBF'] };
 const praca = {
   nome: 'Praça do Caramelo', diz: 'Mesa de granilite, no fim da tarde', pecas: 'brazilian-core', foto: 'cenarios/praca-foto.webp',
-  cenario: 'praca', mesa: { arquivo: 'praca', time: { w: '#F1B92B', b: '#17733F' } }, tabuleiro: azulejo,
+  cenario: 'praca', mesa: { arquivo: 'praca', time: { w: '#F1B92B', b: '#C2182B' } }, tabuleiro: azulejo,
   tela: { fundo: '#1C4E93', faixa: '#1A498A', escuro: '#12335F' }, marca: { x: '#F6C445', fundo: '#1C4E93', miolo: 'flor', lados: 'folha', detalhe: '#FFFFFF' }
 };
 export const TEMAS = {
   praca,
-  bar: { ...praca, nome: 'Mesa de bar', diz: 'Na mesma praça, com a mesa de lata do time', foto: 'cenarios/bar-foto.webp', mesa: { arquivo: 'bar', time: { w: '#A30F18', b: '#0C4DA2' }, arte: { w: 'bar-w', b: 'bar-b' } } },
+  bar: { ...praca, nome: 'Mesa de bar', diz: 'Na mesma praça, com a mesa de lata do time', foto: 'cenarios/bar-foto.webp', mesa: { arquivo: 'bar', time: { w: '#0C4DA2', b: '#A30F18' }, arte: { w: 'bar-b', b: 'bar-w' } } },
   varanda: {
     nome: 'Varanda', diz: 'Madeira, vasos e lajota verde', pecas: 'brazilian-core', foto: 'cenarios/varanda-foto.webp', cenario: 'varanda',
     tabuleiro: { escura: '#456B36', clara: '#F4E2BE', flor: '#E9D9B0', miolo: '#456B36', moldura: '#C5653D', friso: null, letra: '#FFF6E3', insinua: ['#527A42', '#EBD7AC'], brilho: .84, chapado: { escura: '#DDA377', clara: '#F8EACB', insinua: ['#E6B48D', '#F2DFB6'], moldura: '#B8562F' } },
