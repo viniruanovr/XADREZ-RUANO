@@ -15,9 +15,8 @@ import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 const TEAM_NAME = { w: 'Amarelo', b: 'Vermelho' };
 const TEAM_COL = { w: '#F2C230', b: '#D3132B' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
-// quem está do outro lado: contra o computador, cada nível é um personagem
-const RIVAL = [['Caramelo', 'do Caramelo', 'O Caramelo'], ['Motoboy', 'do Motoboy', 'O Motoboy'], ['Onça', 'da Onça', 'A Onça']];
-const rival = () => G.mode === 'cpu' ? RIVAL[G.level - 1] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
+// quem está do outro lado: [nome, "de quem", começo de frase]
+const rival = () => G.mode === 'cpu' ? ['Computador', 'do computador', 'O computador'] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
 // 'dupla' = os dois no mesmo aparelho: joga quem está na vez, e G.human é quem está embaixo na tela
 const nomeDe = c => G.mode === 'dupla' ? TEAM_NAME[c] : c === G.human ? 'Você' : rival()[0];
 let avisoFim = 0;
@@ -127,7 +126,7 @@ function showEnd() {
   $('endTitle').textContent = !o.win ? 'Empate!' : dupla ? 'O ' + TEAM_NAME[o.win] + ' venceu!' : ganhei ? 'Você venceu!' : rival()[2] + ' venceu';
   $('endSub').textContent = !o.win ? (o.title === 'Empate' ? '' : o.title + '. ') + o.sub : tempo ? (dupla ? 'Acabou o tempo do ' + TEAM_NAME[opp(o.win)] + '.' : ganhei ? 'Acabou o tempo ' + rival()[1] + '.' : 'Seu tempo acabou.') : 'Xeque-mate no lance ' + Math.ceil(G.moves.length / 2) + '. ' + (ganhei ? 'O rei adversário não tinha para onde ir.' : 'Seu rei ficou sem saída.');
   // na foto do fim: quem venceu, com o personagem do adversário se foi ele
-  $('endArt').innerHTML = !o.win ? useSvg('wk') + useSvg('bk') : ganhei ? ['n', 'k', 'q'].map(k => useSvg(o.win + k)).join('') : useSvg(o.win + (G.mode === 'cpu' ? 'pnq'[G.level - 1] : 'k'));
+  $('endArt').innerHTML = !o.win ? useSvg('wk') + useSvg('bk') : ganhei ? ['n', 'k', 'q'].map(k => useSvg(o.win + k)).join('') : useSvg(o.win + 'k');
   $('endModal').classList.add('on');
 }
 
@@ -298,6 +297,7 @@ function lugares() {
   $('lugares').innerHTML = Object.entries(TEMAS).map(([id, t]) => `<button type="button" role="radio" class="lugar" data-tema="${id}"><img src="${import.meta.env.BASE_URL + t.foto}" alt="" loading="lazy"><i>${simbolo(t.marca)}</i><span><b>${t.nome}</b><small>${t.diz}</small></span></button>`).join('');
   const pinta = () => { const t = tema(); document.querySelectorAll('.lugar').forEach(b => b.setAttribute('aria-checked', TEMAS[b.dataset.tema] === t)); $('goLugar').innerHTML = `<img src="${import.meta.env.BASE_URL + t.foto}" alt=""><span><small>Onde vai ser hoje?</small>${t.nome}</span><em>Trocar</em>`; };
   $('lugares').onclick = e => { const b = e.target.closest('.lugar'); if (!b) return; trocaTema(b.dataset.tema); pinta(); $('ondeJogar').close(); };
+  $('goLugar').hidden = $('ajLugar').hidden = Object.keys(TEMAS).length < 2; // com um lugar só, não há o que escolher
   $('goLugar').onclick = $('ajLugar').onclick = () => { $('settings').close(); $('ondeJogar').showModal(); }; pinta();
 }
 
@@ -327,8 +327,8 @@ const lista = () => G.moves.map(m => [m.from, m.to, m.promo || '']);
 // manda o convite: no tablet e no celular abre a lista de apps (WhatsApp e outros); no PC copia
 async function convida(btn) {
   const url = linkFor(G.room), diz = t => { const a = btn.textContent; btn.textContent = t; setTimeout(() => { if (btn.isConnected) btn.textContent = a; }, 1800); };
-  if (app) { app.manda('Bora jogar um Xadrezim? ' + url); return; }
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Xadrezim', text: 'Bora jogar um Xadrezim?', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (app) { app.manda('Bora jogar um xadrezinho? ' + url); return; }
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Xadrezim', text: 'Bora jogar um xadrezinho?', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); diz('Copiado!'); } catch (e) { prompt('Copie o link da sala:', url); }
 }
 function salaSalva() {

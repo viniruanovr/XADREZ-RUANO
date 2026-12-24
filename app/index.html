@@ -56,7 +56,7 @@
 
 <section class="menu on" id="startModal">
  <div id="startHome" class="tela">
-  <div class="capa"><div class="time" id="time"></div><h1 data-logo="letreiro"></h1><p>Bora jogar um Xadrezim?</p></div>
+  <div class="capa"><div class="time" id="time"></div><h1 data-logo="letreiro"></h1><p>Bora jogar um xadrezinho?</p></div>
   <div class="botoes">
    <button class="grande amar" id="voltaSala" hidden></button>
    <button class="grande amar" id="resume" hidden>Continuar partida</button>
@@ -72,7 +72,7 @@
  <div id="startSolo" class="tela" style="display:none"><div class="quadro-menu">
   <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Jogar sozinho</h2></header>
   <h3>Seu time</h3><div class="opts cartas dois" data-para="sideSel" role="radiogroup"><button type="button" role="radio" data-v="w"><img data-peca="wk" alt=""><b>Amarelo</b><small>Você começa</small></button><button type="button" role="radio" data-v="b"><img data-peca="bk" alt=""><b>Vermelho</b><small>O computador começa</small></button></div>
-  <h3>Adversário</h3><div class="opts cartas" data-para="lvlSel" role="radiogroup"><button type="button" role="radio" data-v="1"><img data-peca="p" alt=""><b>Caramelo</b><small>Fácil</small></button><button type="button" role="radio" data-v="2"><img data-peca="n" alt=""><b>Motoboy</b><small>Médio</small></button><button type="button" role="radio" data-v="3"><img data-peca="q" alt=""><b>Onça</b><small>Difícil</small></button></div>
+  <h3>Dificuldade</h3><div class="opts cartas" data-para="lvlSel" role="radiogroup"><button type="button" role="radio" data-v="1"><i class="forca f1" aria-hidden="true"><u></u><u></u><u></u></i><b>Fácil</b><small>Para aprender</small></button><button type="button" role="radio" data-v="2"><i class="forca f2" aria-hidden="true"><u></u><u></u><u></u></i><b>Médio</b><small>Para jogar valendo</small></button><button type="button" role="radio" data-v="3"><i class="forca f3" aria-hidden="true"><u></u><u></u><u></u></i><b>Difícil</b><small>Não perdoa</small></button></div>
   <h3>Relógio de cada um</h3><div class="opts " data-para="limit" role="radiogroup"><button type="button" role="radio" data-v="0">Sem</button><button type="button" role="radio" data-v="180">3 min</button><button type="button" role="radio" data-v="300">5 min</button><button type="button" role="radio" data-v="600">10 min</button></div>
   <select id="sideSel" hidden><option value="w"></option><option value="b"></option></select><select id="lvlSel" hidden><option value="1"></option><option value="2" selected></option><option value="3"></option></select><select id="limit" hidden><option value="0"></option><option value="180"></option><option value="300"></option><option value="600"></option></select>
   <button class="grande terra" id="soloGo"><span>Começar</span></button>

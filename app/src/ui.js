@@ -35,8 +35,7 @@ export function hud(){
   const c=id==='upper'?opp(G.human):G.human;
   const ordem='qrbnp',caps=G.moves.filter(m=>m.cap&&m.piece[0]===c).map(m=>m.cap).sort((a,b)=>ordem.indexOf(a[1])-ordem.indexOf(b[1])).map(p=>'<img src="'+imagem(p)+'" alt="">').join('');
   const V={q:9,r:5,b:3,n:3,p:1},vale=t=>cur().bd.reduce((s,p)=>s+(p&&p[0]===t&&V[p[1]]||0),0),frente=vale(c)-vale(opp(c));
-  const cara=c===G.human||G.mode!=='cpu'?'k':'pnq'[G.level-1];
-  $(id).innerHTML='<img src="'+imagem(c+cara)+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b id="time'+c+'"></b>';
+  $(id).innerHTML='<img src="'+imagem(c+'k')+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b id="time'+c+'"></b>';
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();

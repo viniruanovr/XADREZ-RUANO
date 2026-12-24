@@ -9,8 +9,9 @@ const praca = {
   cenario: 'praca', mesa: { arquivo: 'praca', time: { w: '#F1B92B', b: '#C2182B' } }, tabuleiro: azulejo,
   tela: { fundo: '#1C4E93', faixa: '#1A498A', escuro: '#12335F' }, marca: { x: '#F6C445', fundo: '#1C4E93', miolo: 'flor', lados: 'folha', detalhe: '#FFFFFF' }
 };
-export const TEMAS = {
-  praca,
+export const TEMAS = { praca };
+// Guardados para outra ocasião (24/12: o tema Brasil com S fica só na praça). Para voltar, é só pôr o item em TEMAS.
+export const GUARDADOS = {
   bar: { ...praca, nome: 'Mesa de bar', diz: 'Na mesma praça, com a mesa de lata do time', foto: 'cenarios/bar-foto.webp', mesa: { arquivo: 'bar', time: { w: '#0C4DA2', b: '#A30F18' }, arte: { w: 'bar-b', b: 'bar-w' } } },
   varanda: {
     nome: 'Varanda', diz: 'Madeira, vasos e lajota verde', pecas: 'brazilian-core', foto: 'cenarios/varanda-foto.webp', cenario: 'varanda',
