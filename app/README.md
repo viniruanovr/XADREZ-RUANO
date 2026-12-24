@@ -36,7 +36,7 @@ Para criar outro (Golden City, por exemplo):
 ## Cores dos times
 Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem `nome.webp` (Amarelo) e `nome-vermelho.webp`.
 - `tools/pintura/mapa.py` diz em que ponto da peça fica cada pixel da textura; `tools/pintura/pintar.py` usa isso para pintar por parte (tampa, borda do vaso, ponta da asa) sem mexer na escultura. As texturas de origem ficam fora do Git, em `xadrez-brasil/identidade/texturas-originais`.
-- `src/enfeites.js`: o pelo do caramelo Vermelho e a gola de bandeirinhas da onça, montados na hora. Ligados pelo campo `enfeite` do `skin.json`.
+- `src/enfeites.js`: o pelo do caramelo Vermelho e a gola de bandeirinhas da onça, montados na hora. Ligados pelo campo `enfeite` do `skin.json`. Regra para qualquer enfeite ou pintura nova: tem de servir também para a impressão (bico 0,4 mm), com relevo de 1,2 mm ou mais de espessura, traço pintado de 1 mm ou mais, sem ponta solta e com cor em área cheia.
 - Cores que acompanham o time fora da textura: disco (`TEAM3`), pálpebras (`rosto.js`), penas soltas (`particulas.js`), bag (`duplas.js`), 2D (`arte2d.js`) e mesa (`temas.js`).
 
 ## Colocar uma peça nova

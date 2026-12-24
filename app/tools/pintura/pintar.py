@@ -1,7 +1,8 @@
 """Pinta as peças nas cores dos dois times, por cima das texturas originais.
 Peão, onça e corpos de corrida do Amarelo não passam por aqui: ficam como o original.
 Uso: python pintar.py originais mapas saida   (os mapas saem de mapa.py)
-As cores são escritas no sRGB da textura. Nada muda na escultura."""
+As cores são escritas no sRGB da textura. Nada muda na escultura.
+Pensado para a impressão: cada cor é uma área cheia, com traço de 1 mm ou mais no tamanho real, e até 4 cores por parte impressa."""
 import sys,numpy as np
 from PIL import Image
 from scipy.ndimage import map_coordinates,gaussian_filter
@@ -30,16 +31,14 @@ def pinta():
     for n in('peao','peao-corre'):
         s=Peca(n)
         c=s.am&~s.ped;pele=~s.ped&~c&(s.H<24)&(s.S>95)&(s.V>45)&~((s.S<190)&(s.H>245))
-        lingua=~s.ped&((s.H>240)|(s.H<8))&(s.S<185)&(s.V>150)&(s.z>(.1 if n=='peao' else .3))&(s.y>(.75 if n=='peao' else .42));pele&=~lingua
-        fio=ruido(s.p,(150,26,150))*.6+ruido(s.p,(260,46,260),9)*.4 if n=='peao' else ruido(s.p,(150,150,26))*.6+ruido(s.p,(260,260,46),9)*.4
+        fio=ruido(s.p,(60,11,60))*.6+ruido(s.p,(110,20,110),9)*.4 if n=='peao' else ruido(s.p,(60,60,11))*.6+ruido(s.p,(110,110,20),9)*.4
         L=(s.a@np.array([.3,.59,.11],'f4'));L=np.clip(L/np.median(L[pele]),.4,1.35)
-        man=sm(ruido(s.p,(9,9,9),3),.35,.7) # manchas largas: vira-lata não tem uma cor só
-        cor=hx('#7A3D1E')*(1-man[...,None])+hx('#A35A2C')*man[...,None]
-        cara=s.osso('cabeca')&(s.z>(.12 if n=='peao' else .36));peito=(s.osso('peito') if n=='peao' else s.osso('pescoco','peito'));pt=sm(s.z,.05,.11) if n=='peao' else sm(-s.y,-.33,-.27)
-        claro=np.maximum(cara*sm(s.z,.13,.19) if n=='peao' else cara*sm(s.z,.36,.43),peito*pt*.75);claro=np.maximum(claro,s.osso(*[q for q in('maoE','maoD','peE','peD','dedoE','dedoD') if q in s.nos])*.55)
-        cor=cor*(1-claro[...,None])+hx('#C98A54')*claro[...,None]
-        orelha=s.osso('orelhaE','orelhaD');cor=np.where(orelha[...,None],cor*.72,cor)
-        cor=cor*(.74+.52*fio)[...,None]*(1+(L-1)*.9)[...,None];a=np.where(pele[...,None],cor,s.a)
+        # só dois tons, em áreas cheias: marrom no corpo; caramelo claro no focinho, no peito e nas patas
+        cara=s.osso('cabeca')&(s.z>(.12 if n=='peao' else .36));peito=s.osso('peito','bracoE','bracoD')*sm(s.y,.475,.485) if n=='peao' else s.osso('pescoco','peito');pt=sm(s.z,.085,.095) if n=='peao' else sm(-s.y,-.30,-.29)
+        pata=~s.ped&~s.osso('rabo1','rabo2','rabo3','rabo4','quadril')&(s.y<.30)&(s.z>.02) if n=='peao' else s.osso('maoE','maoD','peE','peD','dedoE','dedoD')&(s.y<.055)
+        claro=np.maximum.reduce([cara*(sm(s.z,.155,.165) if n=='peao' else sm(s.z,.385,.395)),peito*pt,pata*1.])[...,None]
+        cor=hx('#7E4220')*(1-claro)+hx('#CC8E58')*claro;cor=cor*(.94+.12*fio)[...,None]*(1+(L-1)*.8)[...,None];a=np.where(pele[...,None],cor,s.a)
+        lingua=~s.ped&(np.abs(s.x)<.06)&(s.z>(.16 if n=='peao' else .33))&(s.y>(.70 if n=='peao' else .40))&(s.y<(.80 if n=='peao' else .52))&(s.V>90)&(s.a[...,2]>.58*s.a[...,1]);a=s.cor(a,lingua,VERM,forca=.6)
         a=s.cor(a,c,VERM,forca=.7);s.salva(pedestal(s,a),'-vermelho')
     # ---- motoboy
     s=Peca('cavalo');ver=((s.H<20)|(s.H>238))&(s.S>120)&(s.V>70);corpo=~s.ped;v=ver&corpo&~s.am;bag=s.osso('mochila')
@@ -47,17 +46,17 @@ def pinta():
     a=s.cor(s.a,v,'#FFCB00',forca=.75,lim=(.45,1.12))
     cap=s.osso('cabeca')&v&(np.abs(s.x)<.022)
     a=s.cor(a,s.ped&~s.am,'#C24E2C',forca=.8);s.salva(a,'')
-    b=s.cor(s.a,v,'#E8102A',forca=.8);b=s.cor(b,fx,CREME,forca=.3);b=s.cor(b,cap,CREME,forca=.3);b=s.cor(b,s.osso('rodaT','rodaF')&s.am,CREME,forca=.6);s.salva(pedestal(s,b),'-vermelho')
+    b=s.cor(s.a,v,'#E8102A',forca=.8);b=s.cor(b,fx,CREME,forca=.3);b=s.cor(b,cap,CREME,forca=.3);b=s.cor(b,corpo&s.am,CREME,forca=.6);s.salva(pedestal(s,b),'-vermelho')
     # ---- torre: tampa e cintas do filtro
     s=Peca('torre');tampa=s.osso('tampa');cinta=s.osso('baixo','cima')&((s.H<6)|(s.H>245))&(s.S>190)&(s.V>120)
     a=s.cor(s.a,tampa,AMA,forca=.8);a=s.cor(a,cinta,AMA,forca=.5);s.salva(a,'')
     b=s.cor(s.a,tampa,VERM,forca=.8);b=s.cor(b,cinta,VERM,forca=.5);s.salva(pedestal(s,b),'-vermelho')
     # ---- bispo: borda do vaso e bandeirinhas pintadas em volta
     s=Peca('bispo');barro=s.osso('vaso')&((s.H<22)|(s.H>245))&(s.S>110);borda=barro&(s.y>.40);r=np.hypot(s.x,s.z)
-    k=(np.arctan2(s.x,s.z)/(2*np.pi)*9)%1;u=np.abs(k-.5)*2;alt=(.385-s.y)/.10 # 0 no alto, 1 na ponta
-    band=barro&(r>.10)&(u<.86)&(alt>0)&(alt<1-.38*(1-u/.86));cord=barro&(r>.10)&(s.y>.383)&(s.y<.395)
+    k=(np.arctan2(s.x,s.z)/(2*np.pi)*7)%1;u=np.abs(k-.5)*2;alt=(.385-s.y)/.115 # 0 no alto, 1 na ponta
+    band=barro&(r>.10)&(u<.94)&(alt>0)&(alt<1.05-.34*(1-u/.94));cord=barro&(r>.10)&(s.y>.375)&(s.y<.402)
     for c,t in((AMA,''),(VERM,'-vermelho')):
-        a=s.cor(s.a,borda,c,forca=.7);dentro=barro&(r>.10)&(u<.70)&(alt>0)&(alt<.88-.38*(1-u/.86))
+        a=s.cor(s.a,borda,c,forca=.7);dentro=barro&(r>.10)&(u<.70)&(alt>.10)&(alt<.80-.34*(1-u/.94))
         a=s.cor(a,band|cord,CREME,forca=.5);a=s.cor(a,dentro,c,forca=.5);s.salva(a if not t else pedestal(s,a),t)
     # ---- rainha: a pele fica; coleira e pedestal na cor do time (a gola de bandeirinhas é malha, em src/enfeites.js)
     for n in('rainha','corrida'):
