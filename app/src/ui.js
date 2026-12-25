@@ -4,7 +4,7 @@ import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
 import { mesa } from './mesa.js';
 import { imagem } from './arte2d.js';
 import { wakeAudio } from './sound.js';
-import { fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
+import { capturadas, drawCoords, fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
 
 export const steps=m=>!m?null:[[m.from,m.to],...(m.castle==='K'?[[m.to+1,m.to-1]]:m.castle==='Q'?[[m.to-2,m.to+1]]:[])];
 export function resetClock(){
@@ -26,16 +26,15 @@ export function tick(){
 }
 function clocks(){
  for(const c of ['w','b']){
-  const v=Math.ceil(S.clock[c]),el=$('time'+c);
-  if(el)el.textContent=G.mode==='online'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
+  const v=Math.ceil(S.clock[c]);
+  for(const el of document.querySelectorAll('[data-relogio='+c+']'))el.textContent=G.mode==='online'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
  }
 }
 export function hud(){
  for(const id of ['upper','lower']){
   const c=id==='upper'?opp(G.human):G.human;
-  const ordem='qrbnp',caps=G.moves.filter(m=>m.cap&&m.piece[0]===c).map(m=>m.cap).sort((a,b)=>ordem.indexOf(a[1])-ordem.indexOf(b[1])).map(p=>'<img src="'+imagem(p)+'" alt="">').join('');
-  const V={q:9,r:5,b:3,n:3,p:1},vale=t=>cur().bd.reduce((s,p)=>s+(p&&p[0]===t&&V[p[1]]||0),0),frente=vale(c)-vale(opp(c));
-  $(id).innerHTML='<img src="'+imagem(c+'k')+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b id="time'+c+'"></b>';
+  const {caps:lista,frente}=capturadas(c),caps=lista.map(p=>'<img src="'+imagem(p)+'" alt="">').join('');
+  $(id).innerHTML='<img src="'+imagem(c+'k')+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b data-relogio="'+c+'"></b>';
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();
@@ -52,7 +51,7 @@ export async function openLab(){
  voltaPara=Clay.visao;if(voltaPara==='2d'&&!await trocaVisao('3d'))return;
  S.prior=$('startModal').classList.contains('on');
  fechaMenu();$('settings').close();
- Clay.lab=true;hud();document.body.classList.add('lab');$('studio').hidden=false;preview()
+ Clay.lab=true;drawCoords(true);hud();document.body.classList.add('lab');$('studio').hidden=false;preview()
 }
 function preview(){
  clearTimeout(S.timer);
@@ -77,7 +76,7 @@ export function boot(){
  $('back').onclick=()=>showStart('startHome');$('goAjustes').onclick=()=>$('settings').showModal();$('goQuem').onclick=()=>$('quem').showModal();
  $('resume').onclick=()=>{fechaMenu();S.stamp=performance.now();if(!G.thinking)maybeCpu()};
  $('labOpen').onclick=openLab;$('labSound').onclick=()=>$('settings').showModal();$('play').onclick=preview;
- $('exit').onclick=()=>{clearTimeout(S.timer);Clay.lab=false;document.body.classList.remove('lab');$('studio').hidden=true;mesa.T3.resetView();render();if(voltaPara==='2d')trocaVisao('2d');if(S.prior)showStart('startHome');S.stamp=performance.now()};
+ $('exit').onclick=()=>{clearTimeout(S.timer);Clay.lab=false;drawCoords(true);document.body.classList.remove('lab');$('studio').hidden=true;mesa.T3.resetView();render();if(voltaPara==='2d')trocaVisao('2d');if(S.prior)showStart('startHome');S.stamp=performance.now()};
  $('actor').onchange=()=>{$('special').value='';example()};
  $('special').onchange=()=>{
   const t=$('special').value;if(t)$('actor').value=['K','Q'].includes(t)?'k':'p';example()

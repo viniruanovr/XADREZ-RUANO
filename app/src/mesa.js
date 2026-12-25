@@ -10,7 +10,9 @@ export const mesa = {
   // o jogo preenche: toque numa casa, cena pulada, se a peça pode ser pega e o que fazer quando é solta
   onSquare() { }, onSkip() { }, podePegar: () => false, pegou() { }, soltou: () => false,
   get pronta() { return !!v; }, get duration() { return v ? v.duration : 0; }, // antes de abrir, a mesa aceita as chamadas e não faz nada
-  render: (...a) => v?.render(...a), renderHL: () => v?.renderHL(), setSide: (b, ja) => { T2.el && T2.setSide(b); mesa.T3?.setSide(b, ja); }, solta: i => v.solta(i),
+  render: (...a) => v?.render(...a), renderHL: () => v?.renderHL(), setSide: (b, ja) => { T2.el && T2.setSide(b); mesa.T3?.setSide(b, ja); },
+  // tablet na mesa: de que lado da tela senta o Amarelo (0 baixo, 1 direita, 2 cima, 3 esquerda; null = tela normal) e quanto do lado menor o tabuleiro ocupa
+  assenta: (a, parte) => { T2.el && T2.assenta(a); mesa.T3?.assenta(a, parte); }, solta: i => v.solta(i),
   portrait: c => (v || T2).portrait(c), animando: () => !!v?.animando(), pula: () => v?.pula(),
   // para onde é "direita" e "cima" nesta visão, em colunas e linhas do tabuleiro (setas do teclado)
   rumo: (h, c) => (v || T2).rumo(h, c),

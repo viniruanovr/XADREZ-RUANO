@@ -235,6 +235,28 @@ function mede(ms) {
   else if (!Clay.nivel && media > 60) T3.lenta?.();
 }
 
+// tablet deitado na mesa: câmera bem em cima do meio, igual para os dois. cam.tTheta diz de que lado da tela senta o Amarelo
+const FOV = 38, MESA_FOV = 42, MESA_MEIO = 4.95;
+let deCima = 0; // 0 = câmera normal; senão, quanto do lado menor da tela o tabuleiro ocupa
+T3.assenta = (assento, parte) => {
+  const era = !!deCima; deCima = assento === null ? 0 : parte;
+  if (deCima) { cam.tTheta = cam.theta = -assento * Math.PI / 2; T3.time(); }
+  else if (era) { camera.up.set(0, 1, 0); T3.resetView(); }
+  const fov = deCima ? MESA_FOV : FOV; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+};
+function olhaDeCima() {
+  camera.position.set(0, MESA_MEIO / deCima / (Math.tan(MESA_FOV * Math.PI / 360) * Math.min(1, camera.aspect)), 0); mira.set(0, 0, 0); camera.up.set(-Math.sin(cam.theta), 0, -Math.cos(cam.theta));
+}
+// de cima só se veria o topo da cabeça: cada peça se inclina para o dono, com a base parada na casa. Quem está numa cena endireita
+const INCLINA = .46, corte = new THREE.Matrix4();
+function inclina() {
+  for (const o of pieceLayer.children) {
+    const u = o.userData, quer = deCima && !u.anim && !u.riding ? INCLINA : 0; u.inclina = Math.abs(quer - (u.inclina || 0)) < .004 ? quer : (u.inclina || 0) + (quer - (u.inclina || 0)) * .16;
+    if (!u.inclina) { o.matrixAutoUpdate = true; continue; }
+    corte.identity(); corte.elements[6] = u.code[0] === 'w' ? u.inclina : -u.inclina; // z cresce com a altura
+    o.matrixAutoUpdate = false; o.updateMatrix(); o.matrix.premultiply(corte); o.matrixWorldNeedsUpdate = true;
+  }
+}
 const sqPos = i => new THREE.Vector3((i & 7) - 3.5, .02, (i >> 3) - 3.5);
 
 function loop(t) {
@@ -250,6 +272,7 @@ function loop(t) {
   mira.set(Math.sin(cam.theta) * -.12, -.1, Math.cos(cam.theta) * -.12);
   if (lado && lado.peso > 0) { camera.position.lerp(lado.pos, lado.peso); mira.lerp(lado.olha, lado.peso); }
   if(import.meta.env?.DEV&&T3.vigia){const [d,c]=T3.vigia;mira.copy(sqPos(c)).setY(.7);camera.position.copy(mira).add(new THREE.Vector3(...d))}
+  if (deCima) olhaDeCima();
   camera.lookAt(mira);
   // a planta que ficaria entre a câmera e o jogo some (câmera de lado e tabuleiro girado)
   for (const s of vasos) s.visible = s.userData.em.distanceTo(camera.position) > camera.position.distanceTo(mira);
@@ -261,7 +284,7 @@ function loop(t) {
   }
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
-  idle(t, Math.min(.1, (t - antes) / 1000)); antes = t;
+  idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
   renderer.render(scene,camera);
 }
 
@@ -725,7 +748,7 @@ function pick(e) {
   // peça própria na frente de uma casa livre: o toque bem no centro da casa vale como lance
   if (hit && ground && G.sel >= 0) {
     const c = Math.floor(ground.point.x + 4), r = Math.floor(ground.point.z + 4), to = r * 8 + c;
-    if (Math.hypot(ground.point.x - c + 3.5, ground.point.z - r + 3.5) < .25 && !cur().bd[to]) {
+    if (Math.hypot(ground.point.x - c + 3.5, ground.point.z - r + 3.5) < (deCima ? .42 : .25) && !cur().bd[to]) {
       let o = hit.object; while (o && o.userData.sq === undefined) o = o.parent;
       const mv = t => legalMoves(cur()).some(m => m.from === G.sel && m.to === t);
       if (o && !mv(o.userData.sq) && mv(to)) return to;
@@ -766,7 +789,7 @@ const vista = {
     if (!mao) return; const { o, alvo, i } = mao, de = o.position.clone(), ate = sqPos(i); mao = null; alvo.removeFromParent();
     tweens.push({ dur: 190, fn: t => { const e = ease(t); o.position.lerpVectors(de, ate, e); o.rotation.x *= 1 - e; o.rotation.z *= 1 - e; }, done() { o.position.copy(ate); o.rotation.set(0, 0, 0); } });
   },
-  gira(dx, dy, d) { d.th ??= cam.tTheta; d.ph ??= cam.phi; cam.tTheta = cam.theta = d.th - dx * .008; cam.phi = Math.min(1.25, Math.max(.2, d.ph - dy * .006)); },
+  gira(dx, dy, d) { if (deCima) return; d.th ??= cam.tTheta; d.ph ??= cam.phi; cam.tTheta = cam.theta = d.th - dx * .008; cam.phi = Math.min(1.25, Math.max(.2, d.ph - dy * .006)); },
   aproxima(r) { cam.radius = Math.min(22, Math.max(cam.minR * .7, cam.radius * r)); }
 };
 // a peça na mão segue o dedo com um tiquinho de atraso e pende para trás

@@ -55,7 +55,10 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 - `index.html` tem as telas e `src/style.css` o visual (marca: goiaba, jabuticaba, tapioca e caju, letra Titan One). O logo e o símbolo saem de `src/marca.js`. As listas `<select hidden>` guardam o valor; os botões de `data-para` só comandam a lista de mesmo id (`ui.js`).
 - O menu abre na hora e o tabuleiro carrega por trás. Com o menu na frente a cena 3D fica parada (`T3.coberta`).
 - Níveis contra o computador: 1 Caramelo, 2 Motoboy, 3 Onça (`RIVAL` em `app.js`).
-- Dois no mesmo aparelho: `G.mode = 'dupla'`. `G.human` é quem está embaixo na tela; `passaVez` (`app.js`) vira o tabuleiro quando a cena acaba, se a opção estiver ligada (`Clay.vira`).
+- Entrada: a primeira tela (`#startAparelho`) pergunta celular, tablet ou computador, com o detectado já marcado (`detecta()` em `src/assentos.js`). A escolha fica em `Clay.aparelho` e vira a classe `ap-celular`, `ap-tablet` ou `ap-pc` no `body`. `.so-tablet` e `.so-pc` escondem o que é exclusivo. Quem chega por link de sala pula essa tela.
+- Dois no mesmo aparelho, só no tablet: `G.mode = 'dupla'` e `Clay.dupla`:
+  - `'mesa'` (padrão): tablet deitado, tabuleiro parado, um painel para cada jogador virado para ele. Tudo em `src/assentos.js`; `Clay.assento` diz se sentam nas pontas ou nos lados compridos. No 2D o quadro gira por inteiro e cada figurinha fica de pé para o dono; no 3D a câmera olha bem de cima (`olhaDeCima`) e cada peça se inclina para o dono (`inclina`), só na imagem. Se a tela girar sozinha, o jogo continua no mesmo lugar da mesa.
+  - `'vira'`: de mão em mão; `passaVez` (`app.js`) vira o tabuleiro quando a cena acaba. `G.human` é quem está embaixo na tela.
 - Qualidade do 3D (`T3.qualidade` em `board3d.js`): alta (sombra 2048, até 2x), média (sombra 1024, até 1,5x), leve (sem sombra, 1x, 30 quadros). Na automática o jogo mede os quadros e desce sozinho; se nem a leve andar, oferece o 2D.
 - Teclado (`src/teclas.js`): setas andam no tabuleiro e nos menus, Enter escolhe, Esc volta, Ctrl+Z desfaz, D dica, R rever, F vira o 2D, V troca 2D/3D, Q e E giram, C centraliza, M som, A ajustes.
 

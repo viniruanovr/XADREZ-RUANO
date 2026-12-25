@@ -7,18 +7,18 @@ export const $ = id => document.getElementById(id);
 export const G = {
   states: [initialState()], moves: [], sans: [], keys: [],
   mode: 'cpu', human: 'w', level: 2, flipped: false,
-  sel: -1, foco: -1, over: null, thinking: false, sound: true, viewEnd: false, sala: null, room: null, partida: 0
+  sel: -1, foco: -1, over: null, thinking: false, sound: true, fimVisto: false, sala: null, room: null, partida: 0
 };
 export const cur = () => G.states[G.states.length - 1];
 
 // ajustes de animação, som e estúdio
 export const Clay = {
-  mode: 'casual', variant: 0, speed: 1, lab: false, fx: true, audio: true, cine: true, lado: false, visao: '3d', livre: false, qualidade: 'auto', nivel: 2, vira: true, tema: 'praca',
+  mode: 'casual', variant: 0, speed: 1, lab: false, fx: true, audio: true, cine: true, lado: false, visao: '3d', livre: false, qualidade: 'auto', nivel: 2, aparelho: '', dupla: 'mesa', assento: 'pontas', tema: 'praca',
   reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, haptic: false
 };
 
 // o que o jogador escolheu fica guardado neste aparelho
-const GUARDA = ['mode', 'fx', 'audio', 'cine', 'visao', 'livre', 'reduce', 'haptic', 'qualidade', 'nivel', 'vira', 'tema'];
+const GUARDA = ['mode', 'fx', 'audio', 'cine', 'visao', 'livre', 'reduce', 'haptic', 'qualidade', 'nivel', 'aparelho', 'dupla', 'assento', 'tema'];
 try { const d = JSON.parse(localStorage.getItem('xadrezAjustes') || '{}'); for (const k of GUARDA) if (typeof d[k] === typeof Clay[k]) Clay[k] = d[k]; if (d.sound === false) G.sound = false; } catch (e) { }
 // só anota "reduzir movimentos" quando a pessoa mexe nele: sem isso vale o ajuste do aparelho
 export function guardaAjustes(mexeu) {

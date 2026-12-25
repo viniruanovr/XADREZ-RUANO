@@ -8,7 +8,8 @@ import { ligaDedo } from './mesa.js';
 import { chapado, aoTrocarTema } from './temas.js';
 
 export const T2 = { duration: 0 };
-let casas, marcas, pecas, efeitos, virado = false, mao = null, vivas = [], tempos = [];
+let casas, marcas, pecas, efeitos, virado = false, assento = null, mao = null, vivas = [], tempos = [];
+// tablet na mesa: o quadro inteiro gira para o lado em que o Amarelo senta, e a conta das casas continua a mesma por dentro
 const div = (cl, pai) => { const e = document.createElement('div'); e.className = cl; pai?.appendChild(e); return e; };
 const lugar = i => { const x = i & 7, y = i >> 3; return virado ? [7 - x, 7 - y] : [x, y]; }, poe = (e, i) => { const [x, y] = lugar(i); e.style.left = x * 12.5 + '%'; e.style.top = y * 12.5 + '%'; };
 
@@ -22,7 +23,8 @@ function ladrilho() {
 }
 function coordenadas() {
   T2.el.querySelectorAll('.coord').forEach(e => e.remove());
-  for (let k = 0; k < 8; k++) for (const lado of ['baixo', 'esq']) { const e = div('coord ' + lado, T2.el.firstChild), n = virado ? 7 - k : k; e.textContent = lado === 'baixo' ? 'abcdefgh'[n] : 8 - n; e.style[lado === 'baixo' ? 'left' : 'top'] = 4.5 + (k + .5) * 11.375 + '%'; }
+  // na mesa, cada jogador tem as letras e os números virados para ele
+  for (const dele of assento === null ? [''] : ['', ' dele']) for (let k = 0; k < 8; k++) for (const lado of ['baixo', 'esq']) { const e = div('coord ' + lado + dele, T2.el.firstChild), n = virado ? 7 - k : k; e.textContent = lado === 'baixo' ? 'abcdefgh'[n] : 8 - n; e.style[lado === 'baixo' ? 'left' : 'top'] = 4.5 + (k + .5) * 11.375 + '%'; }
 }
 T2.init = el => {
   T2.el = el; const q = div('quadro', el); casas = div('casas', q); casas.innerHTML = ladrilho(); marcas = div('camada', casas); pecas = div('camada', casas); efeitos = div('camada', casas); coordenadas(); ligaDedo(casas, vista);
@@ -30,11 +32,12 @@ T2.init = el => {
 };
 T2.portrait = imagem;
 T2.setSide = b => { virado = !!b; coordenadas(); T2.render(); };
-T2.rumo = (h, c) => virado ? [-h, c] : [h, -c];
+T2.assenta = a => { assento = a; if (a !== null) virado = false; T2.el.firstChild.style.rotate = a ? a * -90 + 'deg' : ''; T2.el.classList.toggle('na-mesa', a !== null); coordenadas(); T2.render(); };
+T2.rumo = (h, c) => { let x = h, y = -c; for (let i = 0; i < (assento || 0); i++) [x, y] = [-y, x]; return virado ? [-x, -y] : [x, y]; };
 T2.animando = () => vivas.length > 0;
 T2.pula = () => { tempos.splice(0).forEach(clearTimeout); vivas.splice(0).forEach(a => a.finish()); if (efeitos) efeitos.textContent = ''; pecas?.querySelectorAll('.sai').forEach(e => e.remove()); };
 
-const novo = (code, i, cl = '') => { const e = div('botao ' + code[1] + ' ' + cl, pecas), im = document.createElement('img'); im.src = imagem(code); im.alt = ''; im.draggable = false; e.appendChild(im); poe(e, i); e.dataset.casa = i; return e; };
+const novo = (code, i, cl = '') => { const e = div('botao ' + code[1] + ' ' + cl, pecas), im = document.createElement('img'); im.src = imagem(code); im.alt = ''; im.draggable = false; e.appendChild(im); poe(e, i); e.dataset.casa = i; e.dataset.time = code[0]; return e; };
 // anima e guarda, para dar para pular tudo de uma vez
 function move(e, quadros, op) { const a = e.animate(quadros, { fill: 'backwards', ...op }); vivas.push(a); a.onfinish = () => { vivas = vivas.filter(x => x !== a); op.fim?.(); }; return a; }
 const depois = (ms, f) => { const t = setTimeout(() => { tempos.splice(tempos.indexOf(t), 1); f(); }, ms); tempos.push(t); };
@@ -92,13 +95,18 @@ T2.renderHL = function () {
 };
 
 // ---------- dedo e mouse ----------
+// onde o dedo está dentro do quadro, de 0 a 1, já descontado o giro
+function noQuadro(e) {
+  const r = casas.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  for (let i = 0; i < (assento || 0); i++) [x, y] = [1 - y, x]; return [x, y];
+}
 const vista = {
   animando: T2.animando, pula: T2.pula,
-  casa(e) { const r = casas.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8); if (x < 0 || y < 0 || x > 7 || y > 7) return -1; return virado ? (7 - y) * 8 + 7 - x : y * 8 + x; },
+  casa(e) { const [x, y] = noQuadro(e).map(v => Math.floor(v * 8)); if (x < 0 || y < 0 || x > 7 || y > 7) return -1; return virado ? (7 - y) * 8 + 7 - x : y * 8 + x; },
   levanta(i) { mao = { el: pecas.querySelector(`[data-casa="${i}"]:not(.sai)`), i, alvo: div('marca alvo', marcas) }; mao.el.classList.add('mao'); },
-  // o botão cresce na mão; no toque ele sobe um pouco para o dedo não tampar
+  // o botão cresce na mão; no toque ele se afasta um pouco do dono para o dedo não tampar
   leva(e) {
-    if (!mao) return -1; const r = casas.getBoundingClientRect(), q = r.width / 8, [x, y] = lugar(mao.i), toque = e.pointerType !== 'mouse'; mao.x = ((e.clientX - r.left) / q - x - .5) * 100; mao.y = ((e.clientY - r.top) / q - y - .5) * 100 - (toque ? 45 : 0);
+    if (!mao) return -1; const [u, v] = noQuadro(e), [x, y] = lugar(mao.i), toque = e.pointerType !== 'mouse'; mao.x = (u * 8 - x - .5) * 100; mao.y = (v * 8 - y - .5) * 100 - (!toque ? 0 : assento !== null && mao.el.dataset.time === 'b' ? -45 : 45);
     mao.el.style.transform = `translate(${mao.x}%,${mao.y}%) scale(${toque ? 1.45 : 1.22})`; const i = vista.casa(e); mao.alvo.hidden = i < 0; if (i >= 0) poe(mao.alvo, i); return i;
   },
   devolve() { if (!mao) return; const { el, alvo } = mao, de = el.style.transform; alvo.remove(); el.style.transform = ''; el.classList.remove('mao'); mao = null; move(el, [{ transform: de }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }); }
