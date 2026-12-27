@@ -10,6 +10,8 @@ export function lista() { try { const d = JSON.parse(localStorage.getItem(CHAVE)
 const grava = l => { try { localStorage.setItem(CHAVE, JSON.stringify(l.slice(0, MAXIMO))); } catch (e) { } };
 // a mesma partida nunca entra duas vezes: quem desfaz depois do fim e termina de novo troca o registro
 export function registra(p) { const l = lista(), i = l.findIndex(x => x.id === p.id); if (i >= 0) l.splice(i, 1, { ...p, dt: l[i].dt }); else l.unshift(p); grava(l); }
+// junta o que veio da conta com o que está no aparelho, da mais nova para a mais antiga
+export function junta(outras) { const l = lista(), tem = new Set(l.map(p => String(p.id))); grava([...l, ...outras.filter(p => p && !tem.has(String(p.id)))].sort((a, b) => b.dt - a.dt)); }
 export const tira = id => grava(lista().filter(x => x.id !== id));
 export const limpa = () => grava([]);
 
@@ -30,7 +32,7 @@ export function titulo(p) {
   if (p.modo === 'dupla') return p.win ? 'O ' + TIME[p.win] + ' venceu' : 'Empate';
   return { v: 'Você venceu', d: 'Você perdeu', e: 'Empate' }[resultado(p)];
 }
-export const detalhe = p => (p.modo === 'cpu' ? 'Computador, ' + NIVEL[p.nivel].toLowerCase() : p.modo === 'online' ? 'Partida online' : 'Dois no tablet') + ' · ' + Math.ceil(p.n / 2) + (p.n > 2 ? ' lances' : ' lance') + ' · ' + dia(p.dt);
+export const detalhe = p => (p.modo === 'cpu' ? 'Computador, ' + NIVEL[p.nivel].toLowerCase() : p.modo === 'online' ? (p.vale ? 'Valendo, contra ' + p.adv : 'Partida online') : 'Dois no tablet') + ' · ' + Math.ceil(p.n / 2) + (p.n > 2 ? ' lances' : ' lance') + ' · ' + dia(p.dt);
 
 export function desenha(placar, lugar, imagem, rever) {
   const l = lista(), s = soma(l), n = (v, t) => `<div><b>${v}</b><small>${t}</small></div>`;
@@ -39,7 +41,7 @@ export function desenha(placar, lugar, imagem, rever) {
   if (!l.length) { lugar.innerHTML = '<p class="vazio">Termine uma partida e ela aparece aqui, com todos os lances para rever.</p>'; return; }
   for (const p of l) {
     const b = document.createElement('button'), g = pontos(p); b.className = 'partida-feita ' + (resultado(p) || 'x');
-    b.innerHTML = `<img src="${imagem((p.modo === 'dupla' ? p.win || 'w' : p.lado) + 'k')}" alt=""><span><b>${titulo(p)}</b><small>${detalhe(p)}</small></span>${g ? `<em>+${g}</em>` : ''}<svg class="ic" aria-hidden="true"><use href="#i-rever"/></svg>`;
-    b.setAttribute('aria-label', titulo(p) + '. ' + detalhe(p) + '. Rever'); b.onclick = () => rever(p); lugar.appendChild(b);
+    b.innerHTML = `<img src="${imagem((p.modo === 'dupla' ? p.win || 'w' : p.lado) + 'k')}" alt=""><span><b>${titulo(p)}</b><small></small></span>${g ? `<em>+${g}</em>` : ''}<svg class="ic" aria-hidden="true"><use href="#i-rever"/></svg>`;
+    b.querySelector('small').textContent = detalhe(p); b.setAttribute('aria-label', titulo(p) + '. ' + detalhe(p) + '. Rever'); b.onclick = () => rever(p); lugar.appendChild(b);
   }
 }

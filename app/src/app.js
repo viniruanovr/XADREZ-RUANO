@@ -11,6 +11,8 @@ import { ligaTeclas } from './teclas.js';
 import { sfx, tone } from './sound.js';
 import { arruma, detecta, ligaPontas, naMesa, pintaPontas, sentaram, usaAparelho, viraJanela } from './assentos.js';
 import { abre, aperta, desenha, limpa, registra, tira } from './historico.js';
+import { abreTela, acabou, conta, esquecePartidas, guardaPartida, ligaConta, paraDeProcurar, procura, semVolta, voltaValendo } from './conta.js';
+import { abreValendo, fimDe } from './valendo.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
 // ===== Interface do jogo =====
@@ -19,9 +21,11 @@ const TEAM_COL = { w: '#F2C230', b: '#D3132B' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
 // quem está do outro lado: [nome, "de quem", começo de frase]
 const modo = () => R ? R.p.modo : G.mode; // revendo, vale o tipo da partida que está sendo revista
-const rival = () => modo() === 'cpu' ? ['Computador', 'do computador', 'O computador'] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
+const vale = () => !R && G.mode === 'online' && G.sala?.valendo ? G.sala : null; // partida valendo ranking
+const rival = () => vale() ? [vale().adversario.apelido, 'de ' + vale().adversario.apelido, vale().adversario.apelido] : R?.p.vale ? [R.p.adv, 'de ' + R.p.adv, R.p.adv] : modo() === 'cpu' ? ['Computador', 'do computador', 'O computador'] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
 // 'dupla' = os dois no mesmo aparelho: joga quem está na vez, e G.human é quem está embaixo na tela
-const nomeDe = c => modo() === 'dupla' ? TEAM_NAME[c] : c === G.human ? 'Você' : rival()[0];
+const nomeDe = c => modo() === 'dupla' ? TEAM_NAME[c] : c === G.human ? vale() ? conta.perfil?.apelido || 'Você' : 'Você' : rival()[0] + (vale() ? ' (' + vale().adversario.nota.toLocaleString('pt-BR') + ')' : '');
+const rosto = c => vale() ? (c === G.human ? conta.perfil?.peca : vale().adversario.peca) || 'k' : 'k';
 let avisoFim = 0, R = null; // R = partida sendo revista
 function aviso(t, botao, faz) {
   const a = $('aviso'); a.textContent = t; if (botao) { const b = a.appendChild(document.createElement('button')); b.className = 'btn amar'; b.textContent = botao; b.onclick = () => { a.hidden = true; faz(); }; }
@@ -62,10 +66,11 @@ function renderSide() {
   if (R) { txt = R.i ? G.sans.at(-1) + ' do ' + TEAM_NAME[opp(st.turn)] : 'Começo da partida'; sub = 'Lance ' + R.i + ' de ' + R.moves.length + (R.i === R.moves.length ? '. ' + R.fim : ''); pintaRevisor(); }
   $('statusTxt').textContent = txt; $('statusSub').textContent = sub;
   $('thinking').classList.toggle('on', G.thinking);
+  document.body.classList.toggle('valendo', !!vale()); if (vale()) { $('valeDesiste').disabled = !!G.over; $('valeEmpate').disabled = !!G.over || !G.moves.length || G.sala.g.empate === G.human; $('valeEmpate').querySelector('span').textContent = G.sala.g.empate === G.human ? 'Oferecido' : 'Empate'; }
   $('undoBtn').disabled = Clay.mode==='competitive' || !G.moves.length || G.thinking || G.mode === 'online';
   const rb = $('roomBox');
   $('newBtn').disabled = G.mode === 'online'; rb.textContent = '';
-  if (G.mode === 'online' && G.room && !['junto', 'cheia'].includes(G.sala?.situacao())) {
+  if (G.mode === 'online' && G.room && !vale() && !['junto', 'cheia'].includes(G.sala?.situacao())) {
     rb.innerHTML = '<button class="btn" id="roomCopy">Mandar convite</button>';
     $('roomCopy').onclick = e => convida(e.target);
   }
@@ -132,17 +137,19 @@ function checkEnd() {
 function showEnd() {
   const o = G.over; if (!o || R) return; G.fimVisto = true; anota(); if (naMesa()) { pintaPontas(); return; } // na mesa, o resultado aparece no painel de cada um
   const dupla = G.mode === 'dupla', ganhei = dupla ? !!o.win : o.win === G.human, tempo = o.sub.startsWith('Tempo');
-  $('endTitle').textContent = !o.win ? 'Empate!' : dupla ? 'O ' + TEAM_NAME[o.win] + ' venceu!' : ganhei ? 'Você venceu!' : rival()[2] + ' venceu';
-  $('endSub').textContent = !o.win ? (o.title === 'Empate' ? '' : o.title + '. ') + o.sub : tempo ? (dupla ? 'Acabou o tempo do ' + TEAM_NAME[opp(o.win)] + '.' : ganhei ? 'Acabou o tempo ' + rival()[1] + '.' : 'Seu tempo acabou.') : 'Xeque-mate no lance ' + Math.ceil(G.moves.length / 2) + '. ' + (ganhei ? 'O rei adversário não tinha para onde ir.' : 'Seu rei ficou sem saída.');
+  $('endTitle').textContent = !o.win ? o.title === 'Partida anulada' ? 'Partida anulada' : 'Empate!' : dupla ? 'O ' + TEAM_NAME[o.win] + ' venceu!' : ganhei ? 'Você venceu!' : rival()[2] + ' venceu';
+  $('endSub').textContent = !o.win ? (['Empate', 'Partida anulada'].includes(o.title) ? '' : o.title + '. ') + o.sub : o.sub.endsWith('desistiu.') ? (ganhei ? rival()[2] + ' desistiu.' : 'Você desistiu.') : tempo ? (dupla ? 'Acabou o tempo do ' + TEAM_NAME[opp(o.win)] + '.' : ganhei ? 'Acabou o tempo ' + rival()[1] + '.' : 'Seu tempo acabou.') : 'Xeque-mate no lance ' + Math.ceil(G.moves.length / 2) + '. ' + (ganhei ? 'O rei adversário não tinha para onde ir.' : 'Seu rei ficou sem saída.');
   // na foto do fim: quem venceu, com o personagem do adversário se foi ele
   $('endArt').innerHTML = !o.win ? useSvg('wk') + useSvg('bk') : ganhei ? ['n', 'k', 'q'].map(k => useSvg(o.win + k)).join('') : useSvg(o.win + 'k');
-  $('endRever').hidden = G.mode === 'online'; $('endModal').classList.add('on');
+  $('endRever').hidden = G.mode === 'online' && !vale(); $('endNew').textContent = vale() ? 'Procurar outra partida' : 'Jogar de novo'; pintaPontos(); $('endModal').classList.add('on');
 }
 
 // guarda a partida terminada neste aparelho
 function anota() {
-  if (!G.moves.length) return;
-  registra({ id: G.mode === 'online' ? G.room + '-' + G.partida : G.id, dt: Date.now(), modo: G.mode, lado: G.human, nivel: G.level, win: G.over.win || null, fim: G.over.title, ajuda: G.ajuda, n: G.moves.length, mv: aperta(lista()) });
+  if (!G.moves.length) return; const v = vale();
+  if (v && v.g.estado !== 'fim') return; // valendo, só o servidor diz que acabou
+  const p = { id: v ? v.g.id : G.mode === 'online' ? G.room + '-' + G.partida : G.id, dt: Date.now(), modo: G.mode, lado: G.human, nivel: G.level, win: G.over.win || null, fim: G.over.title, ajuda: G.ajuda, n: G.moves.length, mv: aperta(lista()), ...(v ? { vale: true, adv: v.adversario.apelido } : {}) };
+  registra(p); guardaPartida(p);
 }
 
 // ---------- rever uma partida guardada, lance a lance ----------
@@ -178,7 +185,7 @@ $('rvToca').onclick = () => toca(!R.toca); $('rvSai').onclick = () => showStart(
 $('goHist').onclick = () => showStart('startHist');
 $('endRever').onclick = () => { const p = { modo: G.mode, lado: G.human, win: G.over.win || null, fim: G.over.title, mv: aperta(lista()) }; revisa(p); };
 let certeza = 0;
-$('histLimpa').onclick = e => { const b = e.currentTarget; if (Date.now() - certeza < 4000) { limpa(); certeza = 0; pintaHist(); } else { certeza = Date.now(); b.textContent = 'Tocar de novo para apagar tudo'; setTimeout(() => { b.textContent = 'Apagar histórico'; }, 4000); } };
+$('histLimpa').onclick = e => { const b = e.currentTarget; if (Date.now() - certeza < 4000) { limpa(); esquecePartidas(); certeza = 0; pintaHist(); } else { certeza = Date.now(); b.textContent = 'Tocar de novo para apagar tudo'; setTimeout(() => { b.textContent = 'Apagar histórico'; }, 4000); } };
 function pintaHist() { desenha($('placar'), $('histLista'), imagem, revisa); $('histLimpa').textContent = 'Apagar histórico'; $('histLimpa').hidden = $('placar').hidden; }
 
 function tryMove(from, to) {
@@ -276,6 +283,7 @@ function undo() {
 $('newBtn').onclick = () => showStart(G.mode === 'dupla' ? 'startDupla' : 'startSolo'); // escolhe de novo; a partida atual só some ao tocar em Começar
 $('endMenu').onclick = () => { $('endModal').classList.remove('on'); showStart('startHome'); };
 $('endNew').onclick = () => {
+  if (vale()) { $('endModal').classList.remove('on'); showStart('startRank'); procura(); return; }
   if (G.mode !== 'online') return newGame();
   if (!G.over) return $('endModal').classList.remove('on'); // o amigo já começou a próxima
   G.partida++; newGame(); guardaSala(); G.sala?.manda();
@@ -367,8 +375,9 @@ function lugares() {
 
 // ---------- menu inicial ----------
 function showStart(view) {
-  if (Clay.lab) return; saiRevisao(); viraJanela(); if (view === 'startHist') pintaHist(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
-  for (const id of ['startAparelho', 'startHome', 'startSolo', 'startMulti', 'startDupla', 'startHist']) $(id).style.display = id === view ? '' : 'none';
+  if (Clay.lab) return; saiRevisao(); viraJanela(); $('aviso').hidden = true; if (view === 'startHist') pintaHist(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
+  for (const id of ['startAparelho', 'startHome', 'startSolo', 'startMulti', 'startDupla', 'startHist', 'startRank', 'startConta']) $(id).style.display = id === view ? '' : 'none';
+  abreTela(view); if (!['startRank', 'startConta'].includes(view)) paraDeProcurar();
 }
 
 // sai do menu para o tabuleiro; se as peças ainda estão chegando, mostra quanto falta
@@ -389,8 +398,8 @@ function parseCode(t) {
 }
 const lista = () => G.moves.map(m => [m.from, m.to, m.promo || '']);
 // manda o convite: no tablet e no celular abre a lista de apps (WhatsApp e outros); no PC copia
-async function convida(btn) {
-  const url = linkFor(G.room), diz = t => { const a = btn.textContent; btn.textContent = t; setTimeout(() => { if (btn.isConnected) btn.textContent = a; }, 1800); };
+async function convida(btn, url = linkFor(G.room)) {
+  const diz = t => { const a = btn.textContent; btn.textContent = t; setTimeout(() => { if (btn.isConnected) btn.textContent = a; }, 1800); };
   if (app) { app.manda('Bora jogar um xadrezinho? ' + url); return; }
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: 'Xadrezim', text: 'Bora jogar um xadrezinho?', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); diz('Copiado!'); } catch (e) { prompt('Copie o link da sala:', url); }
@@ -399,7 +408,7 @@ function salaSalva() {
   try { const d = JSON.parse(localStorage.getItem('xadrezSala')); return d && Date.now() - d.dt < 3 * 864e5 ? d : null; } catch (e) { return null; }
 }
 function guardaSala() {
-  if (G.mode !== 'online' || !G.sala || G.sala.segunda) return;
+  if (G.mode !== 'online' || !G.sala || G.sala.segunda || G.sala.valendo) return;
   try { localStorage.setItem('xadrezSala', JSON.stringify({ codigo: G.room, papel: G.human, eu: G.sala.eu, amigo: G.sala.amigo, j: G.partida, mv: lista(), fim: !!G.over, dt: Date.now() })); } catch (e) { }
 }
 function saiSala() { G.sala?.fecha(); G.sala?.solta?.(); G.sala = null; G.room = null; }
@@ -425,7 +434,7 @@ const SITUACAO = {
 };
 const textoSala = () => { const s = G.sala?.situacao(); return SITUACAO[s] || (G.human === 'w' ? 'Aguardando seu amigo entrar…' : 'Procurando a sala. Seu amigo precisa estar com o jogo aberto.'); };
 function mudaSala() {
-  if (!G.sala) return;
+  if (!G.sala || G.sala.valendo) return;
   guardaSala();
   const s = G.sala.situacao(), box = $(G.human === 'w' ? 'mp1Box' : 'mp2Box');
   if (G.sala.amigo && s !== 'cheia') { if (!G.sala.entrou) { G.sala.entrou = true; fechaMenu(); box.textContent = ''; } }
@@ -447,7 +456,7 @@ function refaz(list) {
     const n = applyMove(st, m);
     N.sans.push(toSAN(st, m, legal)); N.states.push(n); N.moves.push(m); N.keys.push(posKey(n));
   }
-  Object.assign(G, N); G.sel = -1; checkEnd(); return true;
+  Object.assign(G, N); G.sel = -1; checkEnd(); if (vale()) G.over = fimDe(G.sala.g, TEAM_NAME) || G.over; return true;
 }
 function applyRemote({ j, mv }) {
   if (G.mode !== 'online') return;
@@ -460,9 +469,34 @@ function applyRemote({ j, mv }) {
   if (um && !nova) sfx(G.over ? 'end' : inCheck(cur()) ? 'check' : G.moves.at(-1).cap ? 'cap' : 'move');
   if (G.over) { anota(); const p = G.partida; setTimeout(() => { if (G.mode === 'online' && G.partida === p) showEnd(); }, um ? mesa.duration + (G.over.win && !Clay.reduce ? 2300 : 50) : 50); } // dá tempo de ver a coroa rolar
 }
+// ---------- partida valendo ranking (valendo.js fala com o servidor) ----------
+function jogaValendo({ nuvem, eu, adversario, resposta }) {
+  saiSala(); semVolta(); let oferta = null, feito = false; const g = resposta.partida;
+  G.mode = 'online'; G.human = g.brancas === eu ? 'w' : 'b'; G.flipped = G.human === 'b'; G.room = g.id; G.partida = 1;
+  G.sala = abreValendo({
+    nuvem, eu, adversario, resposta, locais: lista, aoReceber: mv => applyRemote({ j: G.partida, mv }),
+    aoMudar() {
+      const v = vale(); if (!v) return; const f = fimDe(v.g, TEAM_NAME);
+      if (v.g.empate && v.g.empate !== G.human && oferta !== v.g.n) { oferta = v.g.n; aviso(adversario.apelido + ' ofereceu empate.', 'Aceitar', () => vale()?.empate()); }
+      if (f && !feito && G.moves.length === v.g.n) { feito = true; const ja = !!G.over; G.over = f; $('promoModal').classList.remove('on'); render(); anota(); if (!ja) { sfx('end'); showEnd(); } pintaPontos(); acabou(); }
+      else renderSide();
+    }
+  });
+  const v = G.sala; newGame(); if (g.n) refaz(abre(g.lances)); fechaMenu(); drawCoords(true); render(); aviso('Valendo contra ' + adversario.apelido + '. Você é o ' + TEAM_NAME[G.human] + '.'); return v;
+}
+// no fim da partida valendo: quantos pontos ganhou ou perdeu
+function pintaPontos() {
+  const v = vale(), g = v?.g, d = g && (G.human === 'w' ? g.muda_w : g.muda_b), e = $('endPontos'); e.hidden = !v || g.estado !== 'fim' || g.motivo === 'anulada'; if (e.hidden) return;
+  e.className = !g.vale ? '' : d > 0 ? 'subiu' : d < 0 ? 'desceu' : ''; e.textContent = !g.vale ? 'Vocês já jogaram 3 vezes valendo hoje. Esta não mudou o ranking.' : (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + (Math.abs(d) === 1 ? ' ponto no ranking' : ' pontos no ranking');
+}
+let querSair = 0;
+$('valeDesiste').onclick = () => { if (Date.now() - querSair < 4000) { querSair = 0; $('aviso').hidden = true; vale()?.desiste(); } else { querSair = Date.now(); aviso('Desistir conta como derrota. Toque de novo em Desistir para confirmar.'); } };
+$('valeEmpate').onclick = () => { const v = vale(); if (!v) return; aviso(v.g.empate && v.g.empate !== G.human ? 'Empate aceito.' : 'Empate oferecido. ' + v.adversario.apelido + ' decide.'); v.empate(); };
+$('voltaVale').onclick = () => voltaValendo();
+
 function voltaBotao() {
-  $('resume').hidden = G.mode !== 'online' ? !G.moves.length || !!G.over || G.mode === 'dupla' && Clay.aparelho !== 'tablet' : !G.sala?.amigo;
-  $('resume').textContent = G.mode === 'dupla' ? 'Continuar a partida de dois' : G.mode === 'cpu' ? 'Continuar contra ' + rival()[2].replace(/^./, l => l.toLowerCase()) : 'Voltar à sala';
+  $('resume').hidden = G.mode !== 'online' ? !G.moves.length || !!G.over || G.mode === 'dupla' && Clay.aparelho !== 'tablet' : !G.sala?.amigo || vale()?.g.estado === 'fim';
+  $('resume').textContent = vale() ? 'Voltar à partida valendo' : G.mode === 'dupla' ? 'Continuar a partida de dois' : G.mode === 'cpu' ? 'Continuar contra ' + rival()[2].replace(/^./, l => l.toLowerCase()) : 'Voltar à sala';
   const d = salaSalva(), b = $('voltaSala'); b.hidden = !d || d.fim || !d.amigo || (G.mode === 'online' && G.sala);
   if (!b.hidden) b.textContent = 'Voltar à partida online (' + d.mv.length + (d.mv.length === 1 ? ' lance)' : ' lances)');
 }
@@ -497,6 +531,7 @@ async function start() {
   $('ja2d').onclick = async () => { await mesa.usa('2d', $('stage')); abriu(); };
   const seu = detecta(); usaAparelho(Clay.aparelho || seu); aparelhos(seu);
   if (codigo) { usaAparelho(seu); showStart('startMulti'); $('mp2Code').value = codigo; joinGame(parseCode(codigo)); } else showStart('startAparelho');
+  ligaConta({ joga: jogaValendo, convida: (url, b) => convida(b, url), aviso, tela: showStart, aoMudar: voltaBotao });
   const foi = await mesa.usa(Clay.visao, $('stage'), p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }).catch(e => { console.warn('3D indisponível', e); return false; });
   if (!foi && !mesa.pronta) await mesa.usa('2d', $('stage'));
   abriu();
@@ -507,4 +542,4 @@ function sugere2d() { if (sugeriu || Clay.visao === '2d') return; sugeriu = true
 start();
 if (import.meta.env.DEV) window.jogo = { mesa, showEnd, askPromo, get T3() { return mesa.T3; }, G, Clay, cur, legalMoves }; // só para os testes
 
-export { toca, NOME_CURTO, capturadas, drawCoords, fechaMenu, nomeDe, undo, trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };
+export { rosto, toca, NOME_CURTO, capturadas, drawCoords, fechaMenu, nomeDe, undo, trocaVisao, TEAM_NAME, useSvg, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart };

@@ -71,6 +71,15 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 - `src/aparelho.js`: instalar, atualizar e manter a tela acesa. A versão nova baixa sozinha; troca no menu, e no meio da partida só avisa. `public/troca.js` passa quem tinha a versão antiga para a nova.
 - No 3D a câmera fica presa no lado de cada jogador; os botões giram de 45 em 45 graus e voltam ao lugar. "Câmera livre", nos Ajustes, devolve o giro com o dedo. Um pode jogar no 2D e o outro no 3D.
 
+## Conta, ranking e partida valendo
+
+- O servidor é um projeto Supabase. `supabase/migrations/` cria as tabelas, quem pode ler o quê e as contas do ranking; `supabase/functions/jogo/` recebe os pedidos do jogo. O aplicativo só lê: cada lance vai para a função, que refaz a partida com o mesmo `src/engine.js`, conta o tempo e diz quem venceu.
+- Ligar: `VITE_SUPA_URL` e `VITE_SUPA_KEY` (a chave pública) na hora do build. Sem elas, os botões de ranking não aparecem e nada muda no jogo. A chave secreta fica só no servidor, nunca aqui.
+- `src/conta.js` tem as telas e a procura de adversário, `src/valendo.js` a partida, `src/nuvem.js` a conversa com o Supabase.
+- Regras: todos começam com 1.000 pontos (Elo; as 10 primeiras partidas mexem o dobro); aparece na lista quem tem 5 partidas; a mesma dupla vale até 3 vezes por dia; 10 minutos para cada um, mais 5 segundos por lance; sair não para o relógio.
+- Os outros veem só apelido, peça e pontos. Apagar a conta apaga tudo da pessoa (`apaga_conta`).
+- Testes: `tests/servidor.test.js` roda o banco de verdade dentro do Node. Para testar no navegador: `node tests/mini-servidor.mjs 8120` e pôr `tests/nuvem-de-teste.js` na página antes do jogo.
+
 ## App Android (`android/`)
 
 - `android/montar.sh` monta o APK com o jogo de `dist` dentro, então ele abre sem internet. Usa só pacotes livres do Ubuntu; veja o começo do arquivo.

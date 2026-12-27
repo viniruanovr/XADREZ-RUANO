@@ -4,7 +4,7 @@ import { $, G, Clay, S, cur, guardaAjustes } from './state.js';
 import { mesa } from './mesa.js';
 import { imagem } from './arte2d.js';
 import { wakeAudio } from './sound.js';
-import { capturadas, drawCoords, fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
+import { rosto, capturadas, drawCoords, fechaMenu, nomeDe, trocaVisao, TEAM_NAME, canHumanMove, maybeCpu, render, renderHL, renderSide, save, showEnd, showStart } from './app.js';
 
 export const steps=m=>!m?null:[[m.from,m.to],...(m.castle==='K'?[[m.to+1,m.to-1]]:m.castle==='Q'?[[m.to-2,m.to+1]]:[])];
 export function resetClock(){
@@ -13,6 +13,7 @@ export function resetClock(){
 }
 export function tick(){
  const now=performance.now(),dt=Math.max(0,now-Math.max(S.stamp,S.pauseUntil))/1000;S.stamp=now;
+ if(G.mode==='online'&&G.sala?.valendo&&!$('startModal').classList.contains('on'))return clocks();
  if(G.mode==='online'||G.mode==='rever'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
  const c=cur().turn;
  S.clock[c]=Math.max(0,S.clock[c]-dt);
@@ -26,15 +27,15 @@ export function tick(){
 }
 function clocks(){
  for(const c of ['w','b']){
-  const v=Math.ceil(S.clock[c]);
-  for(const el of document.querySelectorAll('[data-relogio='+c+']'))el.textContent=G.mode==='online'||!S.clock.w&&!S.clock.b?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
+  const vale=G.mode==='online'&&G.sala?.valendo,v=Math.ceil(vale?G.sala.relogio(c):S.clock[c]);
+  for(const el of document.querySelectorAll('[data-relogio='+c+']'))el.textContent=!vale&&(G.mode==='online'||!S.clock.w&&!S.clock.b)?'':Math.floor(v/60)+':'+String(v%60).padStart(2,'0')
  }
 }
 export function hud(){
  for(const id of ['upper','lower']){
   const c=id==='upper'?opp(G.human):G.human;
   const {caps:lista,frente}=capturadas(c),caps=lista.map(p=>'<img src="'+imagem(p)+'" alt="">').join('');
-  $(id).innerHTML='<img src="'+imagem(c+'k')+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b data-relogio="'+c+'"></b>';
+  $(id).innerHTML='<img src="'+imagem(c+rosto(c))+'" alt="'+TEAM_NAME[c]+'"><div><strong>'+nomeDe(c)+'</strong><section>'+caps+(frente>0?'<b>+'+frente+'</b>':'')+'</section></div><b data-relogio="'+c+'"></b>';
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();
