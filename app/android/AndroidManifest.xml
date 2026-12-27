@@ -13,6 +13,9 @@
       <!-- convite de sala: abre no jogo quando a pessoa libera os links nas configurações do app -->
       <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="https" android:host="viniruanovr.github.io" android:pathPrefix="/XADREZ-RUANO/novo/"/></intent-filter>
+      <!-- volta do login com o Google, que acontece no navegador -->
+      <intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="br.com.xadrezim.jogo" android:host="entrou"/></intent-filter>
     </activity>
   </application>
 </manifest>

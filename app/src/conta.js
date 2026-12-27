@@ -14,6 +14,7 @@ const ERROS = {
   apelido_formato: 'Use de 3 a 16 letras ou números, sem espaço.', apelido_barrado: 'Esse apelido não pode. Escolha outro.', apelido_em_uso: 'Alguém já usa esse apelido.', apelido_cedo: 'O apelido só pode mudar uma vez a cada 7 dias.',
   convite_nao_existe: 'Esse convite não vale mais. Peça outro ao seu amigo.', convite_cheio: 'Esse convite já foi usado.', ja_jogando: 'Você tem uma partida valendo em andamento. Termine ela antes.', sem_conta: 'Entre na sua conta de novo.'
 };
+const SEM_LOGIN = 'O login não foi concluído. Toque em Entrar para tentar de novo.';
 const explica = e => ERROS[e.message] || 'Não deu para falar com o servidor. Confira a internet e tente de novo.';
 const limpo = t => { const d = document.createElement('i'); d.textContent = t; return d.innerHTML; };
 const mil = n => n.toLocaleString('pt-BR');
@@ -36,11 +37,13 @@ export async function ligaConta(ajuda) {
   H = ajuda; if (!temConta || !await aberto()) return; $('goRank').hidden = $('goVale').hidden = false;
   $('goRank').onclick = $('goVale').onclick = () => H.tela('startRank');
   $('rankEu').addEventListener('click', toque); $('contaCaixa').addEventListener('click', toque);
-  window.entrou = async code => { try { await liga(); await nuvem.entrou(code); await chegou(); } catch (e) { H.aviso(explica(e)); } }; // o app do Android chama na volta do login
+  // o app do Android chama na volta do login; sem código = a pessoa desistiu no meio
+  window.entrou = async code => { H.tela('startRank'); if (!code) return H.aviso(SEM_LOGIN); try { await liga(); await nuvem.entrou(code); await chegou(); } catch (e) { H.aviso(explica(e)); } };
   const q = new URLSearchParams(location.search), duelo = q.get('duelo');
   if (duelo) try { localStorage.setItem('xadrezDuelo', JSON.stringify({ codigo: duelo, dt: Date.now() })); } catch { }
   const voltou = q.has('code') || q.has('error'), sabida = voltou || env.DEV && window.nuvemDeTeste || localStorage.getItem('xadrezConta');
   if (voltou || duelo) H.tela('startRank');
+  if (q.has('error')) H.aviso(SEM_LOGIN);
   if (!sabida) return; // quem nunca entrou não baixa nada
   try { await chegou(); } catch { } if (voltou) history.replaceState(null, '', location.pathname);
 }

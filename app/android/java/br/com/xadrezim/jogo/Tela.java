@@ -30,7 +30,9 @@ import org.json.JSONObject;
 
 /** A tela do jogo: abre os arquivos guardados no aparelho no mesmo endereço do site, para sala online e convites funcionarem igual. */
 public class Tela extends Activity {
-  static final int CASCA = 1;
+  static final int CASCA = 2;
+  /** Endereço de volta do login (o mesmo VOLTA_APP de src/nuvem.js e do AndroidManifest). */
+  static final String VOLTA = "br.com.xadrezim.jogo";
   static final String BASE = "https://viniruanovr.github.io/XADREZ-RUANO/novo/";
   private WebView web;
   private Acervo acervo;
@@ -43,7 +45,9 @@ public class Tela extends Activity {
       // versão baixada na última vez que o jogo ficou aberto: já começa com ela
       acervo.troca();
     } catch (Exception e) { throw new RuntimeException(e); }
-    abreTela(getIntent());
+    // reaberto pela lista de recentes: o login daquele endereço já foi usado
+    boolean repetido = b != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+    abreTela(repetido && doLogin(getIntent()) ? null : getIntent());
     avisaWebViewVelho();
   }
 
@@ -54,12 +58,28 @@ public class Tela extends Activity {
     setContentView(web); telaCheia(); web.loadUrl(endereco(i));
   }
 
-  /** Só o código da sala vem do link de convite; o resto do endereço é sempre o do jogo. */
-  private static String endereco(Intent i) {
-    Uri u = i == null ? null : i.getData(); String sala = u == null || !u.isHierarchical() ? null : u.getQueryParameter("sala");
-    return sala != null && sala.matches("[a-zA-Z0-9]{3,20}") ? BASE + "?sala=" + sala : BASE;
+  /** Do link só vêm os códigos (sala, convite valendo ou login); o resto do endereço é sempre o do jogo. */
+  static String endereco(Intent i) {
+    if (doLogin(i)) { String c = codigoLogin(i); return BASE + (c == null ? "?error=login" : "?code=" + c); }
+    String sala = parte(i, "sala", "[a-zA-Z0-9]{3,20}"), duelo = parte(i, "duelo", "[a-zA-Z0-9]{3,20}");
+    return sala != null ? BASE + "?sala=" + sala : duelo != null ? BASE + "?duelo=" + duelo : BASE;
   }
-  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (!BASE.equals(endereco(i))) web.loadUrl(endereco(i)); }
+  private static String parte(Intent i, String nome, String formato) {
+    Uri u = i == null ? null : i.getData(); String v = u == null || !u.isHierarchical() ? null : u.getQueryParameter(nome);
+    return v != null && v.matches(formato) ? v : null;
+  }
+  static boolean doLogin(Intent i) { return i != null && i.getData() != null && VOLTA.equals(i.getData().getScheme()); }
+  static String codigoLogin(Intent i) { return parte(i, "code", "[a-zA-Z0-9._~-]{8,200}"); }
+
+  @Override protected void onNewIntent(final Intent i) {
+    super.onNewIntent(i); setIntent(i);
+    if (!doLogin(i)) { if (!BASE.equals(endereco(i))) web.loadUrl(endereco(i)); return; }
+    // com o jogo aberto, entra sem recarregar; se o Android fechou a página enquanto a pessoa estava no navegador, abre já com o código
+    String c = codigoLogin(i);
+    web.evaluateJavascript("!!(window.entrou&&(entrou(" + (c == null ? "null" : JSONObject.quote(c)) + "),1))", new ValueCallback<String>() {
+      @Override public void onReceiveValue(String r) { if (!"true".equals(r)) web.loadUrl(endereco(i)); }
+    });
+  }
 
   private final class Cliente extends WebViewClient {
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -97,6 +117,10 @@ public class Tela extends Activity {
     }
     @JavascriptInterface public void troca() { runOnUiThread(new Runnable() { @Override public void run() { if (acervo.troca()) web.reload(); else diz("falhou"); } }); }
     @JavascriptInterface public void baixaApk() { runOnUiThread(new Runnable() { @Override public void run() { abreFora(Uri.parse(BASE + "android/xadrezim.apk")); } }); }
+    /** O Google não aceita login dentro de app: a página dele abre no navegador do aparelho e volta por VOLTA. */
+    @JavascriptInterface public void entra(final String url) {
+      runOnUiThread(new Runnable() { @Override public void run() { if (url != null && url.startsWith("https://")) abreFora(Uri.parse(url)); } });
+    }
     @JavascriptInterface public void manda(final String texto) {
       runOnUiThread(new Runnable() { @Override public void run() { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), "Mandar convite")); } });
     }

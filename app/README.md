@@ -86,4 +86,5 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 - `Tela.java` abre o jogo no mesmo endereço do site, com os arquivos do aparelho. `Acervo.java` cuida da atualização: lê `versao.json` do site, baixa só o que mudou, confere o resumo de cada arquivo e troca tudo de uma vez. Teste: `android/teste/TestaAcervo.java`.
 - Publicar o site já atualiza os apps instalados. APK novo só quando mudar algo em `android/`; nesse caso suba `CASCA` em `Tela.java` e em `tools/versao.mjs`.
 - A chave de assinatura não fica no Git. Sem ela, o aparelho não aceita atualizar o app: teria de desinstalar e instalar de novo.
+- Login: o Google não aceita entrar por dentro de um app, então `entra` abre o navegador do aparelho e a volta chega por `br.com.xadrezim.jogo://entrou`, tratada em `onNewIntent`. Esse endereço precisa estar em Redirect URLs no Supabase.
 - Instalar APK direto vale enquanto o Android não exigir desenvolvedor verificado fora das lojas (previsto para 2027): https://developer.android.com/developer-verification/guides/faq

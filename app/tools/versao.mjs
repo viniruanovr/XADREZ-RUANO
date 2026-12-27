@@ -1,7 +1,7 @@
 // Escreve dist/versao.json: a lista de arquivos do jogo com o resumo de cada um. O app Android usa isso para baixar só o que mudou.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-const CASCA = 1; // subir quando o jogo passar a precisar de uma parte nativa nova (android/); quem tem o APK antigo é avisado para baixar o novo
+const CASCA = 2; // subir quando o jogo passar a precisar de uma parte nativa nova (android/); quem tem o APK antigo é avisado para baixar o novo
 const fora = /^(sw|workbox-.*|registerSW|troca)\.js$|^versao\.json$|^android\//, arquivos = {};
 for (const f of readdirSync('dist', { recursive: true, withFileTypes: true })) {
   if (!f.isFile()) continue; const c = (f.parentPath + '/' + f.name).replaceAll('\\', '/').replace(/^dist\//, '');
