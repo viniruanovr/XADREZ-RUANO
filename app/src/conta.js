@@ -22,9 +22,18 @@ const LETRAS = 'abcdefghjkmnpqrstuvwxyz23456789', sorteia = n => [...crypto.getR
 async function carrega() {
   await liga(); eu = await nuvem.sessao(); perfil = eu ? await nuvem.perfil(eu) : null; lugar = perfil?.partidas >= 5 ? await nuvem.lugar(eu) : 0;
 }
+// o ranking só aparece com o login Google ligado no servidor; depois de visto uma vez, continua aparecendo sem internet
+async function aberto() {
+  if (!env.VITE_SUPA_URL || env.DEV && window.nuvemDeTeste) return true;
+  try { if (localStorage.getItem('xadrezRanking')) return true; } catch { }
+  try {
+    const r = await fetch(env.VITE_SUPA_URL + '/auth/v1/settings', { headers: { apikey: env.VITE_SUPA_KEY } }), sim = (await r.json()).external.google === true;
+    if (sim) localStorage.setItem('xadrezRanking', '1'); return sim;
+  } catch { return false; }
+}
 // H = o que app.js empresta: joga(resposta, adversario), convida(url, botão), aviso, tela(nome), aoMudar
 export async function ligaConta(ajuda) {
-  H = ajuda; $('goRank').hidden = $('goVale').hidden = !temConta; if (!temConta) return;
+  H = ajuda; if (!temConta || !await aberto()) return; $('goRank').hidden = $('goVale').hidden = false;
   $('goRank').onclick = $('goVale').onclick = () => H.tela('startRank');
   $('rankEu').addEventListener('click', toque); $('contaCaixa').addEventListener('click', toque);
   window.entrou = async code => { try { await liga(); await nuvem.entrou(code); await chegou(); } catch (e) { H.aviso(explica(e)); } }; // o app do Android chama na volta do login

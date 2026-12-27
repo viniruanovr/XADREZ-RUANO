@@ -74,7 +74,7 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 ## Conta, ranking e partida valendo
 
 - O servidor é um projeto Supabase. `supabase/migrations/` cria as tabelas, quem pode ler o quê e as contas do ranking; `supabase/functions/jogo/` recebe os pedidos do jogo. O aplicativo só lê: cada lance vai para a função, que refaz a partida com o mesmo `src/engine.js`, conta o tempo e diz quem venceu.
-- Ligar: `VITE_SUPA_URL` e `VITE_SUPA_KEY` (a chave pública) na hora do build. Sem elas, os botões de ranking não aparecem e nada muda no jogo. A chave secreta fica só no servidor, nunca aqui.
+- Endereço e chave pública ficam em `.env.production`. Os botões de ranking só aparecem quando o login Google está ligado no Supabase (`aberto`, em `src/conta.js`). A chave secreta fica só no servidor, nunca aqui.
 - `src/conta.js` tem as telas e a procura de adversário, `src/valendo.js` a partida, `src/nuvem.js` a conversa com o Supabase.
 - Regras: todos começam com 1.000 pontos (Elo; as 10 primeiras partidas mexem o dobro); aparece na lista quem tem 5 partidas; a mesma dupla vale até 3 vezes por dia; 10 minutos para cada um, mais 5 segundos por lance; sair não para o relógio.
 - Os outros veem só apelido, peça e pontos. Apagar a conta apaga tudo da pessoa (`apaga_conta`).

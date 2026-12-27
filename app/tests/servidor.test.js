@@ -82,6 +82,8 @@ test('relógio é o do servidor', async () => {
   assert.equal((await trata({ acao: 'tempo', id: g.id }, g.w, db)).partida.estado, 'jogando', 'dizer que acabou não acaba');
   await volta(700); r = (await trata({ acao: 'lance', id: g.id, n: 3, lance: L('b8c6') }, g.b, db)).partida;
   assert.deepEqual([r.estado, r.vencedor, r.motivo, r.n, r.tempo_b], ['fim', 'w', 'tempo', 3, 0]);
+  const h = await abre(a, b); await joga(h, ['e2e4', 'e7e5']); await pg.query(`update public.partidas set desde = desde - interval '60 days' where id = $1`, [h.id]);
+  assert.equal((await trata({ acao: 'tempo', id: h.id }, h.b, db)).partida.motivo, 'tempo', 'partida esquecida por meses também fecha');
 });
 
 test('procurar adversário junta duas pessoas, uma vez só', async () => {

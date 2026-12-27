@@ -162,7 +162,7 @@ end $$;
 -- quanto tempo sobra para quem está na vez; os dois primeiros lances têm 1 minuto cada
 create function public.srv_sobra(g public.partidas) returns int language sql stable set search_path = '' as $$
   select case when g.n < 2 then 60000 when g.n % 2 = 0 then g.tempo_w else g.tempo_b end
-    - greatest(0, (extract(epoch from clock_timestamp() - g.desde) * 1000)::int - 400) $$;   -- 0,4 s de folga para a internet
+    - greatest(0, least(extract(epoch from clock_timestamp() - g.desde) * 1000, 1e9)::int - 400) $$;   -- 0,4 s de folga para a internet
 
 create function public.srv_atual(p_uid uuid) returns uuid language sql stable security definer set search_path = '' as $$
   select id from public.partidas where p_uid in (brancas, pretas) and estado = 'jogando' order by criado desc limit 1 $$;
