@@ -204,3 +204,14 @@ body:not(.ap-tablet) .so-tablet,body:not(.ap-pc) .so-pc{display:none}
 .na-mesa .folha{rotate:var(--quem,0deg);width:min(440px,90vmin);max-height:90vmin}.na-mesa .modal .card{rotate:var(--quem,0deg);width:min(440px,90vmin)}
 .coord.baixo.dele{top:.9%;bottom:auto;rotate:180deg}.coord.esq.dele{left:auto;right:1.5%;rotate:180deg}.mesa2d.na-mesa .botao[data-time=b] img{rotate:180deg}
 #ondeSenta{display:flex;flex-direction:column;gap:inherit}.opts.cartas button>svg{height:84px;margin-bottom:4px}.opts.cartas.baixas button{flex-direction:row;justify-content:center;gap:10px;padding:8px}.opts.cartas.baixas button>svg{height:48px;margin:0}
+
+/* ---------- histórico e replay ---------- */
+#revisor,.revendo .acoes:not(#revisor){display:none}.revendo #revisor{display:grid}
+@media (orientation:landscape) and (min-width:600px){.revendo #revisor{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}}
+@media (orientation:landscape) and (min-width:600px) and (max-height:480px){.revendo #revisor{grid-template-columns:repeat(6,1fr)}}
+#startHist .quadro-menu{max-height:calc(100dvh - 40px - var(--st) - var(--sb))}
+#placar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}#placar div{padding:10px 4px;border-radius:16px;background:#fae9e4}#placar b{font:400 26px/1 "Titan One",Rubik,sans-serif}#placar .total{grid-column:1/-1;background:var(--ink);color:var(--creme);padding:14px}#placar .total b{font-size:40px;color:var(--amar)}#placar p{grid-column:1/-1;font-weight:700}
+#histLista{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.partida-feita{display:flex;align-items:center;gap:12px;flex:none;padding:8px 14px 8px 8px;border:0;border-left:7px solid #b7a0a6;border-radius:16px;background:#fae9e4;text-align:left}.partida-feita.v{border-color:#1f9d5b}.partida-feita.d{border-color:var(--goiaba)}.partida-feita img{width:46px;height:46px}.partida-feita span{flex:1;min-width:0}.partida-feita b{font:400 18px/1.1 "Titan One",Rubik,sans-serif}.partida-feita em{font:700 16px Rubik,sans-serif;padding:3px 9px;border-radius:10px;background:var(--amar)}.partida-feita:active{translate:0 2px}
+.vazio{padding:22px 12px;text-align:center}#histLimpa{border:0;background:none;min-height:40px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;opacity:.8}
+@media (orientation:landscape) and (max-height:560px){#startHist .quadro-menu{max-height:calc(100dvh - 24px);display:grid;grid-template:"h l" auto "p l" 1fr "x l" auto / 240px 1fr;gap:8px 16px}#startHist header{grid-area:h}#startHist h2{font-size:21px}#placar{grid-area:p;align-content:start}#placar .total{padding:8px}#histLista{grid-area:l;max-height:calc(100dvh - 60px)}#histLimpa{grid-area:x;min-height:30px}}

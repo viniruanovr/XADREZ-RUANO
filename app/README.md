@@ -54,7 +54,8 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 ## Telas, qualidade e teclado
 - `index.html` tem as telas e `src/style.css` o visual (marca: goiaba, jabuticaba, tapioca e caju, letra Titan One). O logo e o símbolo saem de `src/marca.js`. As listas `<select hidden>` guardam o valor; os botões de `data-para` só comandam a lista de mesmo id (`ui.js`).
 - O menu abre na hora e o tabuleiro carrega por trás. Com o menu na frente a cena 3D fica parada (`T3.coberta`).
-- Níveis contra o computador: 1 Caramelo, 2 Motoboy, 3 Onça (`RIVAL` em `app.js`).
+- Níveis contra o computador: 1 fácil, 2 médio, 3 difícil.
+- Minhas partidas (`src/historico.js`): toda partida terminada fica guardada no aparelho (até 200), com os lances. Pontos de treino só contra o computador: 10, 25 e 60; empate vale um terço; com dica ou desfazer, metade. Rever abre a partida em `G.mode = 'rever'` (`revisa`, em `app.js`), que não mexe na partida em andamento.
 - Entrada: a primeira tela (`#startAparelho`) pergunta celular, tablet ou computador, com o detectado já marcado (`detecta()` em `src/assentos.js`). A escolha fica em `Clay.aparelho` e vira a classe `ap-celular`, `ap-tablet` ou `ap-pc` no `body`. `.so-tablet` e `.so-pc` escondem o que é exclusivo. Quem chega por link de sala pula essa tela.
 - Dois no mesmo aparelho, só no tablet: `G.mode = 'dupla'` e `Clay.dupla`:
   - `'mesa'` (padrão): tablet deitado, tabuleiro parado, um painel para cada jogador virado para ele. Tudo em `src/assentos.js`; `Clay.assento` diz se sentam nas pontas ou nos lados compridos. No 2D o quadro gira por inteiro e cada figurinha fica de pé para o dono; no 3D a câmera olha bem de cima (`olhaDeCima`) e cada peça se inclina para o dono (`inclina`), só na imagem. Se a tela girar sozinha, o jogo continua no mesmo lugar da mesa.

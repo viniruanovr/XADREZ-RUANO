@@ -13,7 +13,7 @@ export function resetClock(){
 }
 export function tick(){
  const now=performance.now(),dt=Math.max(0,now-Math.max(S.stamp,S.pauseUntil))/1000;S.stamp=now;
- if(G.mode==='online'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
+ if(G.mode==='online'||G.mode==='rever'||G.over||Clay.lab||$('startModal').classList.contains('on')||!mesa.pronta||!S.clock.w&&!S.clock.b)return;
  const c=cur().turn;
  S.clock[c]=Math.max(0,S.clock[c]-dt);
  if(!S.clock[c]){
@@ -38,7 +38,7 @@ export function hud(){
   $(id).classList.toggle('active',cur().turn===c&&!G.over)
  }
  clocks();$('tip').disabled=Clay.mode==='competitive'||G.mode!=='cpu'||!canHumanMove();
- $('labOpen').disabled=Clay.lab||G.thinking||G.mode==='online';
+ $('labOpen').disabled=Clay.lab||G.thinking||G.mode==='online'||G.mode==='rever';
  $('again').disabled=$('replay').disabled=Clay.lab||!G.moves.length||G.thinking||G.mode==='online'||Clay.mode==='competitive';
 }
 const names={n:'Motoboy',p:'Caramelo',b:'Planta',r:'Filtro',q:'Onça',k:'Arara'};
@@ -46,7 +46,7 @@ const examples={n:'b1c3',p:'e2e4',b:'c1g5',r:'a1a6',q:'d1h5',k:'e1e2',K:'e1g1',Q
 const square=s=>/^[a-h][1-8]$/.test(s)?(8-Number(s[1]))*8+'abcdefgh'.indexOf(s[0]):-1;
 let voltaPara='3d';
 export async function openLab(){
- if(G.mode==='online'||G.thinking||Clay.lab)return;
+ if(G.mode==='online'||G.mode==='rever'||G.thinking||Clay.lab)return;
  // o estúdio é da cena 3D; quem estava no 2D volta para ele ao sair
  voltaPara=Clay.visao;if(voltaPara==='2d'&&!await trocaVisao('3d'))return;
  S.prior=$('startModal').classList.contains('on');
@@ -89,7 +89,7 @@ export function boot(){
  $('tip').onclick=()=>{
   if(!canHumanMove()||G.mode!=='cpu'||Clay.mode==='competitive')return;
   const m=bestMove(cur(),2);if(!m)return;
-  G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+names[cur().bd[m.from][1]]+' de '+sqName(m.from)+' para '+sqName(m.to)
+  G.ajuda=true;G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+names[cur().bd[m.from][1]]+' de '+sqName(m.from)+' para '+sqName(m.to)
  };
  $('replay').onclick=$('again').onclick=()=>{$('settings').close();mesa.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+mesa.duration};
  for(const id of ['mode','qualidade','reduce','cine','fx','audio','haptic','livre']){
