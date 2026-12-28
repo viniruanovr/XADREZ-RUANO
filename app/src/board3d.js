@@ -251,11 +251,16 @@ async function acertaMotor() {
 T3.usaMotor = async qual => { soGl = qual === 'gl'; await acertaMotor(); return renderer; };
 // no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
 // só na versão de teste (VITE_TESTE=1 no build): motor em uso e velocidade, no canto da tela
-let placar = null; const ritmo = [];
+let placar = null, custo = 0; const ritmo = [];
+// quanto a placa de vídeo leva num quadro, mesmo quando a tela limita a velocidade
+async function cronometra() {
+  const t = performance.now(), gl = motor.tipo === 'gl' && renderer.getContext();
+  if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); else await renderer.backend.device.queue.onSubmittedWorkDone(); custo = performance.now() - t;
+}
 function mostra(ms) {
   if (ms > 1000 || ritmo.push(ms) < 60) return; const m = ritmo.splice(0).sort((a, b) => a - b), s = T3.stats();
-  if (!placar) { placar = document.body.appendChild(document.createElement('div')); placar.id = 'placar'; placar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000b;color:#fff;font:12px Rubik,sans-serif;pointer-events:none'; }
-  placar.textContent = `${s.motor === 'gpu' ? 'WebGPU' : 'WebGL'} · ${Math.round(6e4 / m.reduce((a, b) => a + b))} quadros/s · pior ${Math.round(m[57])} ms · ${['leve', 'média', 'alta'][s.nivel]}${s.efeitos ? ' com efeitos' : ''}`;
+  if (!placar) { placar = document.body.appendChild(document.createElement('div')); placar.id = 'velocidade'; placar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000b;color:#fff;font:12px Rubik,sans-serif;pointer-events:none'; }
+  placar.textContent = `${s.motor === 'gpu' ? 'WebGPU' : 'WebGL'} · ${Math.round(6e4 / m.reduce((a, b) => a + b))} quadros/s · pior ${Math.round(m[57])} ms · placa ${custo.toFixed(1)} ms · ${['leve', 'média', 'alta'][s.nivel]}${s.efeitos ? ' com efeitos' : ''}`;
 }
 function mede(ms) {
   if (import.meta.env?.VITE_TESTE) mostra(ms);
@@ -319,7 +324,7 @@ function loop(t) {
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
   idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
-  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); pronto = motor; varre();
+  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); pronto = motor; varre(); if (import.meta.env?.VITE_TESTE && ritmo.length === 30) cronometra();
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.
