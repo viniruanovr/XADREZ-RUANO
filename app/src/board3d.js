@@ -263,7 +263,7 @@ function aquece() {
 const contas = []; let placa = 0;
 async function vigia(ms) {
   if (Clay.grafico !== 'auto' || Clay.gpuLento || contas.push(ms) < 45) return; const m = contas.splice(0).slice(10).sort((a, b) => a - b)[17], eu = motor, t = performance.now();
-  await eu.renderer.backend.device.queue.onSubmittedWorkDone(); if (motor !== eu || document.hidden) return; placa = placa ? Math.min(placa, performance.now() - t) : performance.now() - t;
+  await eu.renderer.backend.device.queue.onSubmittedWorkDone(); if (motor !== eu || document.hidden || performance.now() - t > 500) return; placa = placa ? Math.min(placa, performance.now() - t) : performance.now() - t;
   if (m > 9 || (++vezes >= 3 && placa > 15)) { Clay.gpuLento = true; guardaAjustes(); acertaMotor(); } if (vezes >= 3) { vezes = 0; placa = 0; }
 }
 let vezes = 0;
@@ -283,7 +283,7 @@ function mostra(ms) {
 }
 function mede(ms) {
   if (import.meta.env?.VITE_TESTE) mostra(ms);
-  if (Clay.qualidade !== 'auto' || Clay.lab || ms > 1000 || medidas.push(ms) < 110) return;
+  if (Clay.qualidade !== 'auto' || Clay.lab || ms > 700 || medidas.push(ms) < 110) return;
   const m = medidas.splice(0).slice(20).sort((a, b) => a - b), media = m.reduce((a, b) => a + b) / m.length; // os 20 primeiros são a placa de vídeo se preparando
   const limitado = m[4] > 31 && m[85] < 36; // tela presa em 30 quadros para poupar bateria: não é lentidão
   if (Clay.nivel && media > 24 && !limitado) { /* no WebGPU, os efeitos pesados saem antes da nitidez */ if (motor.tipo === 'gpu' && comEfeitos()) Clay.efeitos = false; else Clay.nivel--; guardaAjustes(); T3.qualidade(); }
@@ -320,7 +320,7 @@ function loop(t) {
   // no WebGPU, um quadro escondido atrás do menu já prepara os programas da placa: a partida não abre travando
   const prepara = T3.coberta && !T3.parada && motor.tipo === 'gpu' && motor !== pronto && pieceLayer.children.length > 0;
   if (document.hidden || T3.parada || (T3.coberta && !prepara)) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
-  const comeco = performance.now();
+  const comeco = performance.now(), intervalo = t - antes;
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
   lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0, camera.position);
@@ -344,7 +344,7 @@ function loop(t) {
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
   idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
-  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); if (prepara) aquece(); else if (motor.tipo === 'gpu') vigia(performance.now() - comeco); varre(); if (import.meta.env?.VITE_TESTE && ritmo.length === 30) cronometra();
+  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); if (prepara) aquece(); else if (motor.tipo === 'gpu' && intervalo < 700) vigia(performance.now() - comeco); // acima disso é o navegador segurando uma aba escondida varre(); if (import.meta.env?.VITE_TESTE && ritmo.length === 30) cronometra();
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.

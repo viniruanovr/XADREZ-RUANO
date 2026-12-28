@@ -8,7 +8,9 @@ import * as THREE from 'three';
 const MARCA = 'xadrezSemGpu', VERSAO = typeof __VERSAO__ === 'undefined' ? '' : __VERSAO__;
 let nada = !('gpu' in navigator);
 export const semGpu = () => { try { return nada || localStorage.getItem(MARCA) === VERSAO; } catch (_) { return nada; } };
-export const anotaSemGpu = () => { nada = true; try { localStorage.setItem(MARCA, VERSAO); } catch (_) { } };
+let fechando = false; addEventListener('pagehide', () => { fechando = true; }); addEventListener('pageshow', () => { fechando = false; });
+// fechar a página ou deixar o jogo escondido também derruba a placa: isso não é defeito, vale só até abrir de novo
+export const anotaSemGpu = () => { nada = true; if (fechando || document.hidden) return; try { localStorage.setItem(MARCA, VERSAO); } catch (_) { } };
 
 function motorGl() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
