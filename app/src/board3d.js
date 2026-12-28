@@ -250,7 +250,15 @@ async function acertaMotor() {
 // quem só funciona no WebGL (realidade aumentada) pede 'gl' ao entrar e chama sem nada ao sair
 T3.usaMotor = async qual => { soGl = qual === 'gl'; await acertaMotor(); return renderer; };
 // no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
+// só na versão de teste (VITE_TESTE=1 no build): motor em uso e velocidade, no canto da tela
+let placar = null; const ritmo = [];
+function mostra(ms) {
+  if (ms > 1000 || ritmo.push(ms) < 60) return; const m = ritmo.splice(0).sort((a, b) => a - b), s = T3.stats();
+  if (!placar) { placar = document.body.appendChild(document.createElement('div')); placar.id = 'placar'; placar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;padding:4px 8px;border-radius:6px;background:#000b;color:#fff;font:12px Rubik,sans-serif;pointer-events:none'; }
+  placar.textContent = `${s.motor === 'gpu' ? 'WebGPU' : 'WebGL'} · ${Math.round(6e4 / m.reduce((a, b) => a + b))} quadros/s · pior ${Math.round(m[57])} ms · ${['leve', 'média', 'alta'][s.nivel]}${s.efeitos ? ' com efeitos' : ''}`;
+}
 function mede(ms) {
+  if (import.meta.env?.VITE_TESTE) mostra(ms);
   if (Clay.qualidade !== 'auto' || Clay.lab || ms > 1000 || medidas.push(ms) < 110) return;
   const m = medidas.splice(0).slice(20).sort((a, b) => a - b), media = m.reduce((a, b) => a + b) / m.length; // os 20 primeiros são a placa de vídeo se preparando
   const limitado = m[4] > 31 && m[85] < 36; // tela presa em 30 quadros para poupar bateria: não é lentidão
