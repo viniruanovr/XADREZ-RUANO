@@ -79,6 +79,7 @@ export async function motorGpu(caiu) {
     },
     ceu(malha) { const m = new MeshBasicNodeMaterial({ fog: false }); m.colorNode = vec4(semTom(texture(malha.material.map).rgb, exposicao), 1); m.map = malha.material.map; malha.material = m; },
     pmrem: () => new PMREMGenerator(renderer),
-    solta() { vivo = false; linhas?.fora(); espelho?.dispose?.(); renderer.dispose(); }
+    // só larga a placa depois que ela termina o que já foi pedido. device.destroy() fica de fora: com um WebGL aberto na mesma página ele travou o Chrome nos testes; sem uso, o navegador recolhe sozinho
+    async solta() { vivo = false; await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone().catch(() => 0), new Promise(r => setTimeout(r, 1500))]); linhas?.fora(); espelho?.dispose?.(); renderer.backend.device.destroy = () => { }; renderer.dispose(); }
   };
 }
