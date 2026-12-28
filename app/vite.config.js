@@ -20,6 +20,7 @@ export default defineConfig({
         { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     },
-    workbox: { clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json,woff2}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/], navigateFallbackDenylist: [/\/android\//, /versao\.json/] }
+    // o motor da análise (6 MB) só é baixado por quem analisa, e fica guardado para funcionar sem internet
+    workbox: { runtimeCaching: [{ urlPattern: /\.wasm$/, handler: 'CacheFirst', options: { cacheName: 'motor', expiration: { maxEntries: 2 } } }], clientsClaim: true, importScripts: ['troca.js'], globPatterns: ['**/*.{js,css,html,png,webp,glb,json,woff2}'], maximumFileSizeToCacheInBytes: 6e6, ignoreURLParametersMatching: [/^sala$/], navigateFallbackDenylist: [/\/android\//, /versao\.json/] }
   })]
 });

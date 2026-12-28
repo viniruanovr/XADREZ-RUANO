@@ -86,10 +86,11 @@ T2.render = function (anim, _, solto) {
 };
 
 T2.renderHL = function () {
-  const st = cur(); marcas.textContent = ''; const m = (i, cl) => poe(div('marca ' + cl, marcas), i), u = G.moves.at(-1);
+  const st = cur(); marcas.textContent = ''; casas.querySelector('.seta')?.remove(); const m = (i, cl) => poe(div('marca ' + cl, marcas), i), u = G.moves.at(-1);
   if (u) { m(u.from, 'ultimo'); m(u.to, 'ultimo'); } if (inCheck(st)) m(st.bd.indexOf(st.turn + 'k'), 'xeque');
   pecas.querySelectorAll('.sel').forEach(e => e.classList.remove('sel'));
   if (G.foco >= 0) m(G.foco, 'foco');
+  if (G.dica) { const [a, b] = [lugar(G.dica[0]), lugar(G.dica[1])].map(([x, y]) => [x + .5, y + .5]), L = Math.hypot(b[0] - a[0], b[1] - a[1]), s = div('seta', casas); m(G.dica[1], 'dica'); s.innerHTML = `<svg viewBox="0 0 8 8"><path transform="translate(${a}) rotate(${Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI})" d="M.1-.11H${L - .4}V-.3L${L} 0L${L - .4}.3V.11H.1z"/></svg>`; }
   if (G.sel < 0) return; m(G.sel, 'sel'); pecas.querySelector(`[data-casa="${G.sel}"]:not(.sai)`)?.classList.add('sel');
   for (const i of new Set(legalMoves(st).filter(x => x.from === G.sel).map(x => x.to))) m(i, st.bd[i] ? 'come' : 'vai');
 };

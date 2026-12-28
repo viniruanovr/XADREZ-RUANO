@@ -699,6 +699,10 @@ T3.renderHL = function () {
   const sq = (i, c, o, y = .032) => { const m = new THREE.Mesh(G1('pl', () => new THREE.PlaneGeometry(1, 1)), HM(c, o)); m.rotation.x = -Math.PI / 2; const p = sqPos(i); m.position.set(p.x, y, p.z); hlLayer.add(m); };
   const lm = G.moves[G.moves.length - 1];
   if (G.foco >= 0) { sq(G.foco, '#FF5470', .7, .034); }
+  if (G.dica) { // seta do melhor lance, na análise e nos desafios
+    const a = sqPos(G.dica[0]), b = sqPos(G.dica[1]), L = Math.hypot(b.x - a.x, b.z - a.z), f = new THREE.Shape([[.1, -.1], [L - .4, -.1], [L - .4, -.28], [L, 0], [L - .4, .28], [L - .4, .1], [.1, .1]].map(p => new THREE.Vector2(...p)));
+    const m = new THREE.Mesh(T3.seta = (T3.seta?.dispose(), new THREE.ShapeGeometry(f)), HM('#2FBF71', .92)); m.rotation.set(-Math.PI / 2, 0, Math.atan2(a.z - b.z, b.x - a.x)); m.position.set(a.x, .043, a.z); hlLayer.add(m); sq(G.dica[1], '#2FBF71', .5, .033);
+  }
   if (lm) { sq(lm.from, '#FFC928', .42); sq(lm.to, '#FFC928', .5); }
   if (inCheck(st)) {
     if (!checkTex) {

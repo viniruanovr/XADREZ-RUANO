@@ -23,6 +23,7 @@
 <label class="chave"><span>Som</span><input type="checkbox" id="som"><i></i></label><label class="chave"><span>Vozes e barulhos das peças</span><input type="checkbox" id="audio"><i></i></label><label class="chave"><span>Vibração<small>Se o aparelho tiver</small></span><input type="checkbox" id="haptic"><i></i></label><label class="chave"><span>Efeitos e partículas</span><input type="checkbox" id="fx"><i></i></label><label class="chave"><span>Câmera acompanha a cena</span><input type="checkbox" id="cine"><i></i></label><label class="chave"><span>Menos movimento</span><input type="checkbox" id="reduce"><i></i></label><label class="chave"><span>Câmera livre no 3D<small>Arrastar fora das peças gira; pinça aproxima</small></span><input type="checkbox" id="livre"><i></i></label>
 <div class="so-pc" id="teclas"><h3>Atalhos do teclado</h3><dl><dt>Setas</dt><dd>Andar pelo tabuleiro</dd><dt>Enter</dt><dd>Escolher a peça e a casa</dd><dt>D</dt><dd>Dica</dd><dt>Ctrl Z</dt><dd>Desfazer</dd><dt>R</dt><dd>Rever o lance</dd><dt>V</dt><dd>Trocar entre 3D e 2D</dd><dt>Q e E</dt><dd>Girar o tabuleiro 3D</dd><dt>C</dt><dd>Voltar para o seu lado</dd><dt>F</dt><dd>Virar o tabuleiro 2D</dd><dt>M</dt><dd>Som</dd><dt>A</dt><dd>Ajustes</dd><dt>Esc</dt><dd>Voltar ao menu</dd></dl></div>
 <div class="row"><button id="ajLugar" class="btn">Trocar o lugar</button><button id="replay" class="btn">Rever lance</button><button id="labOpen" class="btn">Estúdio 3D</button></div>
+<a href="./licencas.txt" target="_blank" rel="noopener">Licenças</a>
 </div></dialog>
 
 <dialog id="ondeJogar" class="folha"><form method="dialog"><h2>Onde vai ser hoje?</h2><button class="redondo" aria-label="Fechar"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg></button></form><div class="rolagem" id="lugares" role="radiogroup" aria-label="Lugar"></div></dialog>
@@ -50,10 +51,12 @@
  <div class="boardWrap" id="boardWrap"><div id="stage" class="stage"></div>
   <div class="giros"><button id="giraE" class="redondo" aria-label="Girar para a esquerda" title="Girar para a esquerda"><svg class="ic" aria-hidden="true"><use href="#i-gE"/></svg></button><button id="centra" class="redondo" aria-label="Voltar para o meu lado" title="Voltar para o meu lado"><svg class="ic" aria-hidden="true"><use href="#i-mira"/></svg></button><button id="giraD" class="redondo" aria-label="Girar para a direita" title="Girar para a direita"><svg class="ic" aria-hidden="true"><use href="#i-gD"/></svg></button></div></div>
  <div class="player" id="lower"></div>
- <div class="vez" id="status" aria-live="polite"><i id="turnTok"></i><div><b id="statusTxt">Vez do Amarelo</b><small id="statusSub">Partida nova</small></div><span class="thinking" id="thinking"><i></i><i></i><i></i></span><div id="roomBox"></div></div>
+ <div class="vez" id="status" aria-live="polite"><i id="turnTok"></i><div><b id="statusTxt">Vez do Amarelo</b><em id="nota" hidden></em><small id="statusSub">Partida nova</small></div><span class="thinking" id="thinking"><i></i><i></i><i></i></span><div id="roomBox"></div></div>
  <div class="moves" id="moves" aria-label="Lances"></div>
  <nav class="acoes"><button id="newBtn" title="Nova partida"><svg class="ic" aria-hidden="true"><use href="#i-nova"/></svg><span>Nova</span></button><button id="tip" data-tecla="D" title="Sugerir um lance"><svg class="ic" aria-hidden="true"><use href="#i-luz"/></svg><span>Dica</span></button><button id="undoBtn" data-tecla="Ctrl Z" title="Desfazer (Ctrl+Z)"><svg class="ic" aria-hidden="true"><use href="#i-volta"/></svg><span>Desfazer</span></button><button id="valeEmpate" title="Oferecer empate"><svg class="ic" aria-hidden="true"><use href="#i-mao"/></svg><span>Empate</span></button><button id="valeDesiste" title="Desistir da partida"><svg class="ic" aria-hidden="true"><use href="#i-bandeira"/></svg><span>Desistir</span></button><button id="again" data-tecla="R" title="Rever o último lance"><svg class="ic" aria-hidden="true"><use href="#i-rever"/></svg><span>Rever</span></button><button id="flipBtn" data-tecla="F" title="Virar o tabuleiro (F)"><svg class="ic" aria-hidden="true"><use href="#i-vira"/></svg><span>Virar</span></button><button id="sndBtn" data-tecla="M" title="Ligar ou desligar o som"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg><span>Som</span></button></nav>
  <nav class="acoes" id="revisor"><button id="rvInicio" title="Começo"><svg class="ic" aria-hidden="true"><use href="#i-inicio"/></svg><span>Começo</span></button><button id="rvTras" title="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-tras"/></svg><span>Voltar</span></button><button id="rvToca" title="Tocar"><svg class="ic" aria-hidden="true"><use href="#i-toca"/></svg><span>Tocar</span></button><button id="rvFrente" title="Avançar"><svg class="ic" aria-hidden="true"><use href="#i-frente"/></svg><span>Avançar</span></button><button id="rvFim" title="Fim"><svg class="ic" aria-hidden="true"><use href="#i-final"/></svg><span>Fim</span></button><button id="rvSai" title="Sair"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg><span>Sair</span></button></nav>
+ <div id="analise"></div>
+ <nav class="acoes" id="desafiador"><button id="dfResposta"><svg class="ic" aria-hidden="true"><use href="#i-luz"/></svg><span>Resposta</span></button><button id="dfProximo"><svg class="ic" aria-hidden="true"><use href="#i-frente"/></svg><span>Próximo</span></button><button id="dfSai"><svg class="ic" aria-hidden="true"><use href="#i-fecha"/></svg><span>Sair</span></button></nav>
  <div id="pontas" hidden></div>
 </main>
 
@@ -78,7 +81,7 @@
    <button class="grande terra so-tablet" id="goDupla"><svg class="ic" aria-hidden="true"><use href="#i-mesa"/></svg><span>Dois neste tablet<small>Deitado na mesa, um de cada lado</small></span></button>
    <button class="grande terra" id="goSolo"><svg class="ic" aria-hidden="true"><use href="#i-um"/></svg><span>Jogar sozinho<small>Contra o computador, funciona sem internet</small></span></button>
    <button class="grande" id="goMulti"><svg class="ic" aria-hidden="true"><use href="#i-dois"/></svg><span>Jogar com um amigo<small>Cada um no seu aparelho, pela internet</small></span></button>
-   <div class="row meio par"><button class="btn vidro" id="goHist">Minhas partidas</button><button class="btn vidro" id="goRank" hidden>Ranking</button></div>
+   <div class="row meio par"><button class="btn vidro" id="goHist">Minhas partidas</button><button class="btn vidro" id="goDesafio">Desafios</button><button class="btn vidro" id="goRank" hidden>Ranking</button></div>
    <div class="row meio"><button class="btn vidro" id="goQuem">As peças</button><button class="btn vidro" id="goAjustes">Ajustes</button></div>
    <div class="row meio"><a class="btn vidro" id="baixaApp" href="./android/xadrezim.apk" hidden>Baixar o app para Android</a><button class="btn vidro" id="instala" hidden>Instalar neste aparelho</button></div><p id="instalaDica"></p>
    <button id="trocaAp"></button>
@@ -114,6 +117,11 @@
  <div id="startHist" class="tela" style="display:none"><div class="quadro-menu">
   <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Minhas partidas</h2></header>
   <div id="placar"></div><div id="histLista"></div><button id="histLimpa">Apagar histórico</button>
+ </div></div>
+
+ <div id="startDesafio" class="tela" style="display:none"><div class="quadro-menu">
+  <header><button class="redondo" data-back aria-label="Voltar"><svg class="ic" aria-hidden="true"><use href="#i-seta"/></svg></button><h2>Desafios</h2></header>
+  <div id="dfConta"></div><button class="grande terra" id="dfComeca">Começar</button>
  </div></div>
 
  <div id="startRank" class="tela" style="display:none"><div class="quadro-menu">

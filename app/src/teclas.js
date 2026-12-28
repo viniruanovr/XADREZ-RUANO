@@ -30,7 +30,7 @@ export function ligaTeclas() {
     }
     if (escreve || !mesa.pronta) return;
     if (e.ctrlKey || e.metaKey) { if (e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); } return; }
-    if (G.mode === 'rever' && (seta?.[0] || e.key === ' ')) { e.preventDefault(); document.activeElement?.blur(); $(e.key === ' ' ? 'rvToca' : seta[0] > 0 ? 'rvFrente' : 'rvTras').click(); return; }
+    if (G.mode === 'rever' && !document.body.classList.contains('desafiando') && (seta?.[0] || e.key === ' ')) { e.preventDefault(); document.activeElement?.blur(); $(e.key === ' ' ? 'rvToca' : seta[0] > 0 ? 'rvFrente' : 'rvTras').click(); return; }
     if (seta) {
       e.preventDefault(); document.activeElement?.blur();
       const [dx, dy] = mesa.rumo(...seta), i = G.foco < 0 ? (G.human === 'w' ? 52 : 11) : G.foco, x = (i & 7) + dx, y = (i >> 3) + dy;

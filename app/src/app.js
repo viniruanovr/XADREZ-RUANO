@@ -13,6 +13,8 @@ import { arruma, detecta, ligaPontas, naMesa, pintaPontas, sentaram, usaAparelho
 import { abre, aperta, desenha, limpa, registra, tira } from './historico.js';
 import { abreTela, acabou, conta, esquecePartidas, guardaPartida, ligaConta, paraDeProcurar, procura, semVolta, voltaValendo } from './conta.js';
 import { abreValendo, fimDe } from './valendo.js';
+import * as An from './analise/analise.js';
+import { comenta, pintaPainel } from './analise/tela.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
 // ===== Interface do jogo =====
@@ -22,11 +24,11 @@ const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo',
 // quem está do outro lado: [nome, "de quem", começo de frase]
 const modo = () => R ? R.p.modo : G.mode; // revendo, vale o tipo da partida que está sendo revista
 const vale = () => !R && G.mode === 'online' && G.sala?.valendo ? G.sala : null; // partida valendo ranking
-const rival = () => vale() ? [vale().adversario.apelido, 'de ' + vale().adversario.apelido, vale().adversario.apelido] : R?.p.vale ? [R.p.adv, 'de ' + R.p.adv, R.p.adv] : modo() === 'cpu' ? ['Computador', 'do computador', 'O computador'] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
+const rival = () => R?.d ? ['Adversário', 'do adversário', 'O adversário'] : vale() ? [vale().adversario.apelido, 'de ' + vale().adversario.apelido, vale().adversario.apelido] : R?.p.vale ? [R.p.adv, 'de ' + R.p.adv, R.p.adv] : modo() === 'cpu' ? ['Computador', 'do computador', 'O computador'] : ['Seu amigo', 'do seu amigo', 'Seu amigo'];
 // 'dupla' = os dois no mesmo aparelho: joga quem está na vez, e G.human é quem está embaixo na tela
 const nomeDe = c => modo() === 'dupla' ? TEAM_NAME[c] : c === G.human ? vale() ? conta.perfil?.apelido || 'Você' : 'Você' : rival()[0] + (vale() ? ' (' + vale().adversario.nota.toLocaleString('pt-BR') + ')' : '');
 const rosto = c => vale() ? (c === G.human ? conta.perfil?.peca : vale().adversario.peca) || 'k' : 'k';
-let avisoFim = 0, R = null; // R = partida sendo revista
+let avisoFim = 0, R = null; // R = partida sendo revista; com R.d, é um desafio (uma posição para resolver)
 function aviso(t, botao, faz) {
   const a = $('aviso'); a.textContent = t; if (botao) { const b = a.appendChild(document.createElement('button')); b.className = 'btn amar'; b.textContent = botao; b.onclick = () => { a.hidden = true; faz(); }; }
   a.hidden = false; clearTimeout(avisoFim); avisoFim = setTimeout(() => { a.hidden = true; }, botao ? 12000 : 5000);
@@ -63,7 +65,8 @@ function renderSide() {
     txt = G.mode === 'dupla' ? 'Vez do ' + TEAM_NAME[st.turn] : st.turn === G.human ? 'Sua vez' : 'Vez ' + rival()[1];
     sub = G.mode === 'online' && G.sala?.situacao() !== 'junto' ? textoSala() : inCheck(st) ? 'Xeque! Proteja o rei arara.' : G.mode === 'dupla' ? (G.moves.length ? 'Lance ' + st.full : 'O Amarelo começa') : (G.moves.length ? 'Lance ' + st.full + '. Você é o ' + TEAM_NAME[G.human] : 'O Amarelo começa. Você é o ' + TEAM_NAME[G.human]);
   }
-  if (R) { txt = R.i ? G.sans.at(-1) + ' do ' + TEAM_NAME[opp(st.turn)] : 'Começo da partida'; sub = 'Lance ' + R.i + ' de ' + R.moves.length + (R.i === R.moves.length ? '. ' + R.fim : ''); pintaRevisor(); }
+  if (R?.d) [txt, sub] = falaDesafio(); else if (R) { txt = R.i ? G.sans.at(-1) + ' do ' + TEAM_NAME[opp(st.turn)] : 'Começo da partida'; sub = 'Lance ' + R.i + ' de ' + R.moves.length + (R.i === R.moves.length ? '. ' + R.fim : ''); const c = comenta(R, sanMelhor); if (c?.texto) sub = c.texto; pintaNota(c?.nota); pintaRevisor(); pintaAnalise(); } else pintaNota();
+  if (R?.d) pintaNota({ melhor: 'melhor', serve: 'serve', nao: 'erro', mesmo: 'erro' }[R.fase]);
   $('statusTxt').textContent = txt; $('statusSub').textContent = sub;
   $('thinking').classList.toggle('on', G.thinking);
   document.body.classList.toggle('valendo', !!vale()); if (vale()) { $('valeDesiste').disabled = !!G.over; $('valeEmpate').disabled = !!G.over || !G.moves.length || G.sala.g.empate === G.human; $('valeEmpate').querySelector('span').textContent = G.sala.g.empate === G.human ? 'Oferecido' : 'Empate'; }
@@ -78,14 +81,15 @@ function renderSide() {
   // lances
   let h = '';
   for (let i = 0; i < G.sans.length; i += 2) {
-    h += `<div class="n">${i / 2 + 1}.</div><div class="${i === G.sans.length - 1 ? 'cur' : ''}">${G.sans[i]}</div><div class="${i + 1 === G.sans.length - 1 ? 'cur' : ''}">${G.sans[i + 1] || ''}</div>`;
+    const cl = k => (k === G.sans.length - 1 ? 'cur ' : '') + (R?.j?.[k] ? 'n-' + R.j[k].nota : '');
+    h += `<div class="n">${i / 2 + 1}.</div><div class="${cl(i)}">${G.sans[i]}</div><div class="${cl(i + 1)}">${G.sans[i + 1] || ''}</div>`;
   }
   const mv = $('moves'); mv.innerHTML = h; mv.scrollTop = mv.scrollHeight; mv.scrollLeft = mv.scrollWidth;
 }
 
 // ---------- jogadas ----------
 function canHumanMove() {
-  if (Clay.lab || G.over || G.thinking || R) return false;
+  if (Clay.lab || G.over || G.thinking || R && R.fase !== 'joga') return false;
   if (G.mode === 'online' && (!G.sala?.amigo || G.sala.cheia)) return false; // com o amigo fora, o lance fica guardado e segue quando ele voltar
   return G.mode === 'dupla' || cur().turn === G.human;
 }
@@ -100,9 +104,10 @@ function doMove(m, solto) {
   const anim = [[m.from, m.to]];
   if (m.castle === 'K') anim.push([m.to + 1, m.to - 1]);
   if (m.castle === 'Q') anim.push([m.to - 2, m.to + 1]);
-  checkEnd(); if (G.over) anota();
+  checkEnd(); if (G.over && !R) anota();
   sfx(G.over ? 'end' : inCheck(n) ? 'check' : m.cap ? 'cap' : 'move');
   if(Clay.haptic)navigator.vibrate?.(20);render(anim, solto); S.pauseUntil=performance.now()+mesa.duration;
+  if (R) return confere(m);
   save();
   if (G.mode === 'online') { guardaSala(); G.sala?.manda(); }
   if (G.over) setTimeout(showEnd, mesa.duration + (G.over.win && !Clay.reduce ? 2300 : 50)); // dá tempo de ver a coroa rolar
@@ -153,15 +158,19 @@ function anota() {
 }
 
 // ---------- rever uma partida guardada, lance a lance ----------
+function podeRever() {
+  if (G.mode === 'online' && G.sala && !G.over) { aviso('Termine a partida online antes.'); return false; }
+  if (R) An.para(); clearTimeout(R?.t); save(); saiSala(); S.cpuToken++; clearTimeout(viraJa); G.thinking = false; G.dica = null; return true;
+}
 function revisa(p) {
-  if (G.mode === 'online' && G.sala && !G.over) return aviso('Termine a partida online antes de rever outra.');
-  save(); saiSala(); S.cpuToken++; clearTimeout(viraJa); G.thinking = false;
+  if (!podeRever()) return;
   R = { p, i: 0, fim: p.fim }; G.mode = 'rever'; G.human = p.modo === 'dupla' ? 'w' : p.lado; G.flipped = G.human === 'b'; G.foco = -1; resetClock(); S.clock = { w: 0, b: 0 };
   refaz(abre(p.mv)); Object.assign(R, { states: G.states, moves: G.moves, sans: G.sans, keys: G.keys, over: G.over || { title: p.fim, sub: '', win: p.win } });
+  const a = An.guardada(p.mv); if (a) { R.a = a; R.j = An.julga(a, abre(p.mv)); }
   document.body.classList.add('revendo'); $('endModal').classList.remove('on'); fechaMenu(); vaiPara(0);
 }
 function vaiPara(i, anima) {
-  if (!R || i < 0 || i > R.moves.length) return; R.i = i;
+  if (!R || i < 0 || i > R.moves.length) return; R.i = i; G.dica = i && ['feio', 'erro', 'vacilo'].includes(R.j?.[i - 1].nota) ? R.a.melhor[i - 1] : null;
   Object.assign(G, { states: R.states.slice(0, i + 1), moves: R.moves.slice(0, i), sans: R.sans.slice(0, i), keys: R.keys.slice(0, i + 1), over: i === R.moves.length ? R.over : null, sel: -1 });
   render(anima ? steps(G.moves.at(-1)) : undefined);
 }
@@ -176,16 +185,64 @@ function pintaRevisor() {
 }
 // volta à partida que estava em andamento
 function saiRevisao() {
-  if (!R) return; clearTimeout(R.t); R = null; document.body.classList.remove('revendo');
+  if (!R) return; clearTimeout(R.t); An.para(); R = null; G.dica = null; G.thinking = false; document.body.classList.remove('revendo', 'desafiando'); $('promoModal').classList.remove('on');
   Object.assign(G, { mode: 'cpu', states: [initialState()], moves: [], sans: [], over: null, sel: -1 }); load(); drawCoords(true); render();
 }
 $('rvInicio').onclick = () => { toca(false); vaiPara(0); }; $('rvFim').onclick = () => { toca(false); vaiPara(R.moves.length); };
 $('rvTras').onclick = () => { toca(false); vaiPara(R.i - 1); }; $('rvFrente').onclick = () => { toca(false); vaiPara(R.i + 1, true); };
 $('rvToca').onclick = () => toca(!R.toca); $('rvSai').onclick = () => showStart('startHist');
+// ---------- análise: onde cada um errou (contas em analise/analise.js, painel em analise/tela.js) ----------
+const LANCE = ([f, t, p]) => x => x.from === f && x.to === t && (x.promo || '') === (p || '');
+const sanDe = (st, l) => { const legal = legalMoves(st), m = legal.find(LANCE(l)); return m ? toSAN(st, m, legal) : ''; };
+const sanMelhor = i => sanDe(R.states[i], R.a.melhor[i]);
+const ladosDaqui = p => p.modo === 'dupla' ? ['w', 'b'] : [p.lado]; // de quem são os erros que interessam
+function pintaNota(n) { const e = $('nota'); e.hidden = !An.NOME[n]; e.className = n || ''; e.textContent = An.NOME[n] || ''; }
+function pintaAnalise() {
+  const l = ladosDaqui(R.p), c = l[0];
+  pintaPainel(R, { lados: l, nomes: [nomeDe(c), nomeDe(opp(c))], analisar, ir: i => { toca(false); vaiPara(i, i === R.i + 1); } });
+}
+async function analisar() {
+  const r = R; if (!r || r.a || r.an >= 0) return; r.an = 0; r.falha = false; pintaAnalise();
+  try {
+    const mv = abre(r.p.mv), a = await An.analisa(mv, { empate: !r.p.win, aoAndar: p => { r.an = p; if (R === r) pintaAnalise(); } });
+    An.guarda(r.p.mv, a); const novos = An.criaDesafios(r.p.mv, a, ladosDaqui(r.p));
+    if (R !== r) return; r.a = a; r.j = An.julga(a, mv); toca(false); vaiPara(r.i);
+    if (novos) aviso(novos === 1 ? 'Um erro seu virou desafio.' : novos + ' erros seus viraram desafios.', 'Resolver', () => desafia());
+  } catch (e) { r.an = -1; r.falha = true; if (R === r) { console.warn('análise', e); pintaAnalise(); } }
+}
+
+// ---------- desafios: a posição antes do erro, para achar o lance certo ----------
+function desafia(d = An.proximo()) {
+  if (!d) return showStart('startDesafio'); if (!podeRever()) return;
+  R = { d, p: { modo: 'desafio', lado: d.lado }, fase: 'joga', errou: false }; G.mode = 'rever'; G.human = d.lado; G.flipped = d.lado === 'b'; G.foco = -1; resetClock(); S.clock = { w: 0, b: 0 };
+  document.body.classList.remove('revendo'); document.body.classList.add('desafiando'); $('endModal').classList.remove('on'); $('aviso').hidden = true; montaDesafio(); fechaMenu(); render();
+}
+function montaDesafio() { refaz(abre(R.d.mv)); G.over = null; }
+async function confere(m) {
+  const r = R, mostra = mesa.duration; r.fase = 'pensa'; r.san = G.sans.at(-1); G.thinking = true; renderSide(); let v;
+  try { v = await An.resolve(r.d, m); } catch (e) { if (R !== r) return; console.warn('desafio', e); v = 'nao'; } // sem motor, só o melhor lance vale
+  if (R !== r) return; G.thinking = false; r.fase = v; const ok = v === 'melhor' || v === 'serve';
+  if (ok) { An.marca(r.d, !r.errou); r.feito = true; sfx('end'); } else r.errou = true;
+  renderSide(); if (!ok) r.t = setTimeout(() => { if (R !== r || r.fase !== v) return; r.fase = 'joga'; montaDesafio(); render(); }, Math.max(1500, mostra + 900));
+}
+function falaDesafio() {
+  const d = R.d, bom = () => sanDe(R.fase === 'resposta' ? cur() : G.states.at(-2), d.melhor), time = 'Você é o ' + TEAM_NAME[d.lado] + '. ';
+  $('dfResposta').disabled = !!R.feito || R.fase !== 'joga'; $('dfProximo').disabled = R.fase === 'pensa'; $('dfProximo').classList.toggle('pronto', !!R.feito || R.fase === 'resposta');
+  return { joga: ['Ache o melhor lance', R.errou ? 'Tente outro lance.' : time + 'Na partida foi ' + sanDe(cur(), d.feito) + '.'], pensa: ['Conferindo ' + R.san, ''], melhor: ['Isso, ' + R.san + '!', R.errou ? 'Este desafio volta depois, para fixar.' : 'Desafio resolvido.'],
+    serve: [R.san + ' também resolve!', 'O melhor era ' + bom() + '.'], nao: [R.san + ' não é o melhor', 'Tem coisa melhor aqui.'], mesmo: [R.san + ' foi o erro da partida', 'Procure outro.'], resposta: ['O melhor era ' + bom(), 'Este desafio volta depois, para fixar.'] }[R.fase];
+}
+$('dfResposta').onclick = () => { if (R?.fase !== 'joga') return; R.fase = 'resposta'; R.errou = true; G.sel = -1; An.marca(R.d, false); G.dica = R.d.melhor; render(); };
+$('dfProximo').onclick = () => { if (!R?.d) return; if (!R.feito && R.fase !== 'resposta') An.marca(R.d, false); desafia(); };
+$('dfSai').onclick = () => showStart('startDesafio'); $('goDesafio').onclick = () => showStart('startDesafio'); $('dfComeca').onclick = () => An.proximo() ? desafia() : showStart('startHist');
+function pintaDesafios() {
+  const l = An.desafios(), falta = l.filter(d => !d.ok).length;
+  $('dfConta').innerHTML = !l.length ? '<p class="vazio">Em Minhas partidas, abra uma partida e toque em Ver onde errei. Cada erro seu vira um desafio aqui.</p>' : `<div><b>${falta}</b><small>para resolver</small></div><div><b>${l.length - falta}</b><small>${l.length - falta === 1 ? 'resolvido' : 'resolvidos'}</small></div>`;
+  $('dfComeca').textContent = falta ? 'Começar' : 'Ver minhas partidas';
+}
 $('goHist').onclick = () => showStart('startHist');
 $('endRever').onclick = () => { const p = { modo: G.mode, lado: G.human, win: G.over.win || null, fim: G.over.title, mv: aperta(lista()) }; revisa(p); };
 let certeza = 0;
-$('histLimpa').onclick = e => { const b = e.currentTarget; if (Date.now() - certeza < 4000) { limpa(); esquecePartidas(); certeza = 0; pintaHist(); } else { certeza = Date.now(); b.textContent = 'Tocar de novo para apagar tudo'; setTimeout(() => { b.textContent = 'Apagar histórico'; }, 4000); } };
+$('histLimpa').onclick = e => { const b = e.currentTarget; if (Date.now() - certeza < 4000) { limpa(); An.esquece(); esquecePartidas(); certeza = 0; pintaHist(); } else { certeza = Date.now(); b.textContent = 'Tocar de novo para apagar tudo'; setTimeout(() => { b.textContent = 'Apagar histórico'; }, 4000); } };
 function pintaHist() { desenha($('placar'), $('histLista'), imagem, revisa); $('histLimpa').textContent = 'Apagar histórico'; $('histLimpa').hidden = $('placar').hidden; }
 
 function tryMove(from, to) {
@@ -375,8 +432,8 @@ function lugares() {
 
 // ---------- menu inicial ----------
 function showStart(view) {
-  if (Clay.lab) return; saiRevisao(); viraJanela(); $('aviso').hidden = true; if (view === 'startHist') pintaHist(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
-  for (const id of ['startAparelho', 'startHome', 'startSolo', 'startMulti', 'startDupla', 'startHist', 'startRank', 'startConta']) $(id).style.display = id === view ? '' : 'none';
+  if (Clay.lab) return; saiRevisao(); viraJanela(); $('aviso').hidden = true; if (view === 'startHist') pintaHist(); if (view === 'startDesafio') pintaDesafios(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
+  for (const id of ['startAparelho', 'startHome', 'startSolo', 'startMulti', 'startDupla', 'startHist', 'startDesafio', 'startRank', 'startConta']) $(id).style.display = id === view ? '' : 'none';
   abreTela(view); if (!['startRank', 'startConta'].includes(view)) paraDeProcurar();
 }
 

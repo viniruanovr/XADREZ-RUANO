@@ -63,6 +63,13 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 - Qualidade do 3D (`T3.qualidade` em `board3d.js`): alta (sombra 2048, até 2x), média (sombra 1024, até 1,5x), leve (sem sombra, 1x, 30 quadros). Na automática o jogo mede os quadros e desce sozinho; se nem a leve andar, oferece o 2D.
 - Teclado (`src/teclas.js`): setas andam no tabuleiro e nos menus, Enter escolhe, Esc volta, Ctrl+Z desfaz, D dica, R rever, F vira o 2D, V troca 2D/3D, Q e E giram, C centraliza, M som, A ajustes.
 
+## Análise e desafios
+
+- Em Rever, "Ver onde errei" analisa a partida no próprio aparelho, sem internet. `src/analise/analise.js` faz as contas (quanto da chance de vencer cada lance jogou fora: vacilo 10%, erro 20%, erro feio 30%), `tela.js` desenha o painel e `worker.js` roda o motor fora da tela. Os erros graves de quem joga no aparelho viram desafios.
+- O motor fica em `motor/` (Rust, vira `src/analise/motor.wasm` com `motor/montar.sh`). É o akimbo 1.0.0, de Jamie Whiting, licença MIT: pode ir num jogo de código fechado, desde que o aviso em `public/licencas.txt` vá junto. O Stockfish é GPL e ficou de fora de propósito; serviu só de régua nos testes. Não copiar para cá código dele nem do Lichess.
+- Mudou do original: sem threads, sem relógio (o limite é por nós, então o resultado é sempre igual), conta com SIMD do WebAssembly e repetição só conta como empate na terceira vez. Pede navegador com SIMD (Chrome 91, Safari 16.4 ou mais novo); nos outros aparece "Não deu para analisar".
+- O motor tem 6 MB (3 MB na rede). No site só baixa quando alguém analisa; no app Android vai junto com os outros arquivos.
+
 ## Multiplayer e app instalado
 
 - `src/online.js`: a sala. Os dois aparelhos trocam a partida inteira por vários caminhos ao mesmo tempo: direto (PeerJS/WebRTC) e reserva. Recado repetido ou perdido não atrapalha; quem caiu se acerta quando volta. A partida fica guardada no aparelho por 3 dias ("Voltar à partida online").
