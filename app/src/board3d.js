@@ -26,7 +26,7 @@ import { cenaArara } from './arara-cena.js';
 import { espera, foge, vasoRola, filtroGira, restos } from './saidas.js';
 import { DUPLAS, prepara, partesDaDupla, graveto, poeMoto } from './duplas.js';
 import { reage, sustoDoRei, encara, onda, medalha, promove, DURA } from './reacoes.js';
-import { particulas, acaso } from './particulas.js';
+import { particulas, acaso, TODAS } from './particulas.js';
 import { ligaDedo } from './mesa.js';
 import { tema, aoTrocarTema } from './temas.js';
 import { montaCenario } from './cenario.js';
@@ -83,7 +83,8 @@ const atores = new WeakMap();
 const solta = raiz => { raiz.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); for (const o of raiz === pieceLayer ? raiz.children : [raiz]) saiu.add(o); };
 // o que saiu da cena libera a memória de vídeo só depois do quadro seguinte: o que entrou no lugar já aproveitou os programas prontos
 const saiu = new Set();
-function varre() { for (const o of fxVistos) if (!o.parent) { saiu.add(o); fxVistos.delete(o); } if (!saiu.size) return; for (const o of saiu) o.traverse(m => { if (m.isMesh) m.dispose(); }); saiu.clear(); }
+let saindo = [];
+function varre() { for (const o of saindo) o.traverse(m => { if (m.isMesh) m.dispose(); }); for (const o of fxVistos) if (!o.parent) { saiu.add(o); fxVistos.delete(o); } saindo = [...saiu]; saiu.clear(); }
 const fxVistos = new Set(), anota = e => fxVistos.add(e.child);
 function montaBoneco(g, model, disc, corre) {
   const corpo = new THREE.Group(), escultura = new THREE.Group(), ped = new THREE.Group(), tronco = model.getObjectByName('tronco'), e = model.scale.x;
@@ -232,8 +233,10 @@ T3.qualidade = () => {
 let pedidoMotor = 0, soGl = false, pronto = null;
 const nivelAgora = () => Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade];
 // reflexo, sombra de contato e fundo desfocado; no celular só entram para quem escolhe a qualidade Alta
-const comEfeitos = () => Clay.efeitos && nivelAgora() === 2 && (Clay.qualidade === 'alta' || Clay.aparelho !== 'celular');
-const querMotor = () => !soGl && Clay.avancado && nivelAgora() > 0 && !semGpu() ? 'gpu' : 'gl';
+const comEfeitos = () => Clay.efeitos && nivelAgora() === 2 && (Clay.qualidade === 'alta' || Clay.aparelho === 'pc');
+// o WebGPU do Three custa ao processador umas três vezes o WebGL, e no celular e no tablet isso trava: no automático ele fica só no computador
+const podeGpu = () => Clay.grafico === 'sim' || (Clay.grafico === 'auto' && Clay.aparelho === 'pc' && !Clay.gpuLento);
+const querMotor = () => !soGl && podeGpu() && nivelAgora() > 0 && !semGpu() ? 'gpu' : 'gl';
 const caiuGpu = () => { anotaSemGpu(); acertaMotor(); };
 // o WebGPU alarga os índices dos ossos para 32 bits dentro da própria malha; o WebGL só os entende em 16
 function ossosEm16() { for (const raiz of [scene, ...Object.values(proto)]) raiz.traverse(o => { const a = o.isSkinnedMesh && o.geometry.attributes.skinIndex; if (a && a.array.constructor !== Uint16Array) { a.array = new Uint16Array(a.array); a.needsUpdate = true; } }); }
@@ -248,6 +251,22 @@ async function acertaMotor() {
   velho.solta(); sol.shadow.map = null; T3.qualidade();
 }
 // quem só funciona no WebGL (realidade aumentada) pede 'gl' ao entrar e chama sem nada ao sair
+// uma de cada peça, de corpo parado e correndo, e uma de cada partícula: a placa prepara tudo atrás do menu e o primeiro lance não engasga. Ficam guardadas para os programas prontos não serem jogados fora
+let mornos = null;
+function aquece() {
+  pronto = motor; if (mornos) saiu.add(mornos); mornos = new THREE.Group();
+  for (const c of ['w', 'b'].flatMap(t => [...'pnbrqk'].map(p => t + p))) { const o = makePiece(c), corre = o.getObjectByName('corredora'); if (corre) corre.visible = true; mornos.add(o); }
+  for (const t of ['w', 'b']) mornos.add(particulas(TODAS.map((tipo, i) => ({ tipo, t: -.2, vida: 1, p: [i * .1, .5, 0], r: .03 })), new THREE.Vector3(), 0, t).grupo);
+  mornos.position.y = .02; scene.add(mornos); motor.desenha(scene, camera, 0); if (comEfeitos()) motor.desenha(scene, camera, 5); mornos.removeFromParent();
+}
+// no automático, se um quadro do WebGPU custa demais ao processador ou à placa, volta logo para o WebGL e não insiste neste aparelho
+const contas = []; let placa = 0;
+async function vigia(ms) {
+  if (Clay.grafico !== 'auto' || Clay.gpuLento || contas.push(ms) < 45) return; const m = contas.splice(0).slice(10).sort((a, b) => a - b)[17], eu = motor, t = performance.now();
+  await eu.renderer.backend.device.queue.onSubmittedWorkDone(); if (motor !== eu || document.hidden) return; placa = placa ? Math.min(placa, performance.now() - t) : performance.now() - t;
+  if (m > 9 || (++vezes >= 3 && placa > 15)) { Clay.gpuLento = true; guardaAjustes(); acertaMotor(); } if (vezes >= 3) { vezes = 0; placa = 0; }
+}
+let vezes = 0;
 T3.usaMotor = async qual => { soGl = qual === 'gl'; await acertaMotor(); return renderer; };
 // no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
 // só na versão de teste (VITE_TESTE=1 no build): motor em uso e velocidade, no canto da tela
@@ -301,6 +320,7 @@ function loop(t) {
   // no WebGPU, um quadro escondido atrás do menu já prepara os programas da placa: a partida não abre travando
   const prepara = T3.coberta && !T3.parada && motor.tipo === 'gpu' && motor !== pronto && pieceLayer.children.length > 0;
   if (document.hidden || T3.parada || (T3.coberta && !prepara)) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
+  const comeco = performance.now();
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
   lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0, camera.position);
@@ -324,7 +344,7 @@ function loop(t) {
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
   idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
-  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); pronto = motor; varre(); if (import.meta.env?.VITE_TESTE && ritmo.length === 30) cronometra();
+  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); if (prepara) aquece(); else if (motor.tipo === 'gpu') vigia(performance.now() - comeco); varre(); if (import.meta.env?.VITE_TESTE && ritmo.length === 30) cronometra();
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.

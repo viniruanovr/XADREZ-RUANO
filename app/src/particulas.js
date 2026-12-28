@@ -9,6 +9,7 @@ const TIPOS = {
   terra: [caco, '#7a4a2c', 1, [1, 1, 1]], monte: [esfera, '#8a5533', 1, [1, .42, 1]], folha: [esfera, '#4f8f3a', 1, [.42, .10, 1]], broto: [esfera, '#79b34a', 1, [.20, 1, .34]],
   pena: [esfera, '#1f52c0', 1, [.24, .06, 1]], poeira: [esfera, '#ecd9ad', .55, [1, .8, 1]], fagulha: [esfera, '#ffd24a', .95, [1, 1, 1]]
 };
+export const TODAS = Object.keys(TIPOS);
 // a pena tem a cor da arara de cada time
 const PENA = { w: '#2a72cf', b: '#d8182b' };
 const tinta = {}, O = new THREE.Object3D(), sat = x => Math.min(1, Math.max(0, x));

@@ -66,6 +66,6 @@ export function detecta() {
   return Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'celular';
 }
 export function usaAparelho(qual, guarda) {
-  Clay.aparelho = qual; if (guarda) guardaAjustes();
+  Clay.aparelho = qual; if (guarda) guardaAjustes(); mesa.T3?.qualidade(); // o motor gráfico depende do aparelho
   for (const a of ['celular', 'tablet', 'pc']) document.body.classList.toggle('ap-' + a, a === qual);
 }

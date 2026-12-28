@@ -93,9 +93,9 @@ export function boot(){
   G.ajuda=true;G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+names[cur().bd[m.from][1]]+' de '+sqName(m.from)+' para '+sqName(m.to)
  };
  $('replay').onclick=$('again').onclick=()=>{$('settings').close();mesa.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+mesa.duration};
- for(const id of ['mode','qualidade','reduce','cine','fx','audio','haptic','livre','avancado']){
+ for(const id of ['mode','qualidade','reduce','cine','fx','audio','haptic','livre','grafico']){
   const el=$(id);const lista=el.tagName==='SELECT';if(lista)el.value=Clay[id];else el.checked=Clay[id];
-  el.onchange=()=>{Clay[id]=lista?el.value:el.checked;if(id==='qualidade'||id==='avancado'){Clay.nivel=2;Clay.efeitos=true;mesa.T3?.qualidade()}guardaAjustes(id);hud();renderSide();if(id==='livre'||Clay.mode==='competitive'){mesa.T3?.resetView();mesa.setSide(G.flipped)}}
+  el.onchange=()=>{Clay[id]=lista?el.value:el.checked;if(id==='qualidade'||id==='grafico'){Clay.nivel=2;Clay.efeitos=true;Clay.gpuLento=false;mesa.T3?.qualidade()}guardaAjustes(id);hud();renderSide();if(id==='livre'||Clay.mode==='competitive'){mesa.T3?.resetView();mesa.setSide(G.flipped)}}
  }
  // grupos de botões e cartões: cada um comanda a lista escondida de mesmo valor
  for(const g of document.querySelectorAll('[data-para]')){
