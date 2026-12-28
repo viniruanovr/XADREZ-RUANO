@@ -30,6 +30,7 @@ import { particulas, acaso } from './particulas.js';
 import { ligaDedo } from './mesa.js';
 import { tema, aoTrocarTema } from './temas.js';
 import { montaCenario } from './cenario.js';
+import { montaRA } from './ra.js';
 
 // peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
 const FICHAS = {
@@ -169,7 +170,7 @@ T3.init = function (el) {
   montaTabuleiro(); aoTrocarTema(() => T3.lugar());
   new ResizeObserver(resize).observe(el); T3.qualidade();
   ligaPonteiro();
-  requestAnimationFrame(loop);
+  renderer.setAnimationLoop(loop); // e não requestAnimationFrame: na realidade aumentada quem dita os quadros é a câmera
 };
 
 // ---------- o lugar: tabuleiro e cenário do tema em uso ----------
@@ -211,7 +212,7 @@ function reflete(n) {
 }
 
 function resize() {
-  const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+  const w = host.clientWidth, h = host.clientHeight; if (!w || !h || ra?.ativo) return; // na realidade aumentada o tamanho é o da câmera do aparelho
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   cam.minR = 16.58;
@@ -221,6 +222,7 @@ function resize() {
 // ---------- qualidade: 2 alta, 1 média, 0 leve ----------
 const medidas = [];
 T3.qualidade = () => {
+  if (ra?.ativo) return; // vale quando a pessoa sair da realidade aumentada
   const n = Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade], lado = n === 2 ? 2048 : 1024;
   renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][n])); interval = n ? 0 : 30;
   sol.castShadow = n > 0; if (sol.shadow.mapSize.x !== lado) { sol.shadow.mapSize.set(lado, lado); sol.shadow.map?.dispose(); sol.shadow.map = null; }
@@ -259,10 +261,41 @@ function inclina() {
 }
 const sqPos = i => new THREE.Vector3((i & 7) - 3.5, .02, (i >> 3) - 3.5);
 
-function loop(t) {
-  requestAnimationFrame(loop);
-  if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
-  // câmera
+// ---------- realidade aumentada (src/ra.js): some o lugar, fica só o tabuleiro em cima da mesa de verdade ----------
+let ra = null;
+T3.ra = {
+  get ativo() { return !!ra?.ativo; }, get estado() { return ra?.estado || ''; }, get lado() { return ra?.lado; },
+  async entra(avisa) {
+    ra ||= montaRA({ scene, camera, avisa(e) {
+      if (e === 'fim') { mostraLugar(true); for (const g of [tabuleiro, pieceLayer, hlLayer, fx]) g.visible = true; setTimeout(T3.qualidade); } // depois que o Three.js devolver a tela
+      T3.ra.avisa?.(e);
+    } });
+    T3.ra.avisa = avisa; chega = null; await ra.entra(renderer, G.flipped);
+  },
+  sai: () => ra?.sai(), fixa: () => ra?.fixa(), recoloca: () => ra?.recoloca()
+};
+function mostraLugar(sim) { if (lugar) lugar.grupo.visible = sim; scene.background = sim && lugar?.ceu.isColor ? lugar.ceu : null; scene.fog = sim && lugar ? lugar.nevoa : null; }
+function quadroRA(t, quadro) {
+  mostraLugar(false); const mostra = ra.antes(t, quadro); for (const g of [tabuleiro, pieceLayer, hlLayer, fx]) g.visible = mostra; balanca();
+}
+
+function loop(t, quadro) {
+  const emRA = !!ra?.ativo;
+  if (!emRA) { if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); }
+  lastFrame = t; if (emRA) quadroRA(t, quadro); else olhaCamera(t);
+  // animações
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i], k = T3.congela ?? Math.min(1, (t - (tw.t0 ??= t)) / tw.dur);
+    tw.fn(k < 1 ? k : 1);
+    if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
+  }
+  // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
+  pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
+  idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
+  renderer.render(scene, emRA ? ra.olho : camera); if (emRA) ra.depois();
+}
+// câmera do jogo na tela
+function olhaCamera(t) {
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
   lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0, camera.position);
   const ab = abertura(t), th = cam.theta + ab * .55, ph = cam.phi + ab * .56;
@@ -276,16 +309,6 @@ function loop(t) {
   camera.lookAt(mira);
   // a planta que ficaria entre a câmera e o jogo some (câmera de lado e tabuleiro girado)
   for (const s of vasos) s.visible = s.userData.em.distanceTo(camera.position) > camera.position.distanceTo(mira);
-  // animações
-  for (let i = tweens.length - 1; i >= 0; i--) {
-    const tw = tweens[i], k = T3.congela ?? Math.min(1, (t - (tw.t0 ??= t)) / tw.dur);
-    tw.fn(k < 1 ? k : 1);
-    if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
-  }
-  // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
-  pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
-  idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
-  renderer.render(scene,camera);
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.
@@ -296,7 +319,7 @@ const ease=x=>x*x*(3-2*x);
 const unit=(color,x,y,z,w,h,d)=>mesh(G1('cube',()=>new THREE.BoxGeometry()),color,x,y,z,w,h,d);
 // começo da partida: a câmera chega de longe, mostrando o lugar, e pousa no tabuleiro. Vai de 1 a 0
 let chega=null;const CHEGADA=1900;
-T3.abertura=()=>{if(Clay.reduce||Clay.mode==='competitive'||T3.parada)return 0;chega={k:0,t:0};return CHEGADA};
+T3.abertura=()=>{if(ra?.ativo||Clay.reduce||Clay.mode==='competitive'||T3.parada)return 0;chega={k:0,t:0};return CHEGADA};
 function abertura(t){if(!chega)return 0;chega.k+=chega.t?Math.min(50,t-chega.t)/CHEGADA:0;chega.t=t;if(chega.k>=1){chega=null;return 0}return 1-ease(sat(chega.k))} // quadro lento não faz pular o começo
 function idle(t,dt){
 if(T3.checkMat)T3.checkMat.opacity=Clay.reduce?1:.82+.17*Math.sin(t/155);
@@ -730,7 +753,7 @@ T3.setSide = function (black, ja) {
   cam.tTheta += d; if (ja) cam.theta = cam.tTheta; T3.time();
 };
 T3.rumo = (h, c) => { const a = Math.round(cam.tTheta / (Math.PI / 2)) * Math.PI / 2, s = Math.round(Math.sin(a)), k = Math.round(Math.cos(a)); return [h * k - c * s, -h * s - c * k]; };
-T3.gira = n => { cam.tTheta += n * Math.PI / 4; };
+T3.gira = n => { if (ra?.ativo) { ra.gira(-n * Math.PI / 4); return; } cam.tTheta += n * Math.PI / 4; };
 T3.cam = cam;
 T3.PHI = PHI;
 if (import.meta.env?.DEV) T3.atorEm = i => { const o = pieceObjs.get(i), a = o && atores.get(o), p = sqPos(i); return !!a && o.position.distanceTo(p) < 1e-3 && a.corpo.position.length() < 1e-3 && a.ped.visible && a.ped.position.length() < 1e-3 && o.children[0].children.length === 2 && (!a.b.coroa || a.b.coroa.position.distanceTo(a.b.coroaBase) < 1e-3); };
@@ -739,6 +762,7 @@ T3.screenOf = (i, h = 0) => { camera.updateMatrixWorld(); const p = sqPos(i); p.
 
 // ---------- ponteiro: toque escolhe, arrastar leva a peça ----------
 function pick(e) {
+  if (ra?.ativo && !ra.colocado) return -1; // ainda escolhendo onde pôr o tabuleiro
   const rc = renderer.domElement.getBoundingClientRect();
   const v = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
   camera.updateMatrixWorld(); pieceLayer.updateMatrixWorld(true);
@@ -789,8 +813,9 @@ const vista = {
     if (!mao) return; const { o, alvo, i } = mao, de = o.position.clone(), ate = sqPos(i); mao = null; alvo.removeFromParent();
     tweens.push({ dur: 190, fn: t => { const e = ease(t); o.position.lerpVectors(de, ate, e); o.rotation.x *= 1 - e; o.rotation.z *= 1 - e; }, done() { o.position.copy(ate); o.rotation.set(0, 0, 0); } });
   },
-  gira(dx, dy, d) { if (deCima) return; d.th ??= cam.tTheta; d.ph ??= cam.phi; cam.tTheta = cam.theta = d.th - dx * .008; cam.phi = Math.min(1.25, Math.max(.2, d.ph - dy * .006)); },
-  aproxima(r) { cam.radius = Math.min(22, Math.max(cam.minR * .7, cam.radius * r)); }
+  solto: () => !!ra?.ativo, // na realidade aumentada o dedo fora das peças sempre gira, e a pinça muda o tamanho do tabuleiro
+  gira(dx, dy, d) { if (ra?.ativo) { d.ra ??= ra.giro; ra.viraPara(d.ra + dx * .008); return; } if (deCima) return; d.th ??= cam.tTheta; d.ph ??= cam.phi; cam.tTheta = cam.theta = d.th - dx * .008; cam.phi = Math.min(1.25, Math.max(.2, d.ph - dy * .006)); },
+  aproxima(r) { if (ra?.ativo) { ra.aproxima(r); return; } cam.radius = Math.min(22, Math.max(cam.minR * .7, cam.radius * r)); }
 };
 // a peça na mão segue o dedo com um tiquinho de atraso e pende para trás
 function balanca() {
@@ -811,4 +836,10 @@ function ligaPonteiro() {
   const el = renderer.domElement; ligaDedo(el, vista);
   el.addEventListener('wheel', e => { e.preventDefault(); if (Clay.livre || Clay.lab) vista.aproxima(1 + Math.sign(e.deltaY) * .08); }, { passive: false });
 }
+// ---------- iPhone: o Safari não abre a câmera para sites, mas o visualizador da Apple mostra um arquivo com a mesa parada (src/ra-apple.js) ----------
+T3.foto = () => { const t = lastFrame; olhaCamera(t); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', .86); };
+T3.paraApple = async lado => {
+  const { montaUSDZ } = await import('./ra-apple.js');
+  return montaUSDZ({ bd: cur().bd, faz: makePiece, casa: sqPos, cores: tema().tabuleiro, ladrilho: tileTexture(tema().tabuleiro), lado, gira: G.flipped });
+};
 T3.resetView = () => { cam.phi = PHI; cam.radius = cam.minR || 14; };

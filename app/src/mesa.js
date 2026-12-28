@@ -50,12 +50,12 @@ export function ligaDedo(el, vista) {
   el.addEventListener('pointermove', e => {
     if (!dedos.has(e.pointerId)) { if (e.pointerType === 'mouse') el.style.cursor = mesa.podePegar(vista.casa(e)) ? 'grab' : 'pointer'; return; }
     dedos.set(e.pointerId, e);
-    if (dedos.size === 2 && (Clay.livre || Clay.lab)) { const [a, b] = [...dedos.values()], n = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); vista.aproxima?.(vao / n); vao = n; return; }
+    if (dedos.size === 2 && (Clay.livre || Clay.lab || vista.solto?.())) { const [a, b] = [...dedos.values()], n = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); vista.aproxima?.(vao / n); vao = n; return; }
     if (!d || dedos.size > 1) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (d.levou) { vista.leva(e); return; }
     if (!d.girou && Math.hypot(dx, dy) < d.folga) return;
     if (!d.girou && mesa.podePegar(d.casa)) { if (vista.animando()) { vista.pula(); mesa.onSkip(); } d.levou = true; el.style.cursor = 'grabbing'; mesa.pegou(d.casa); vista.levanta(d.casa, d.e); vista.leva(e); return; }
-    d.girou = true; if (Clay.livre || Clay.lab) vista.gira?.(dx, dy, d);
+    d.girou = true; if (Clay.livre || Clay.lab || vista.solto?.()) vista.gira?.(dx, dy, d);
   });
   const fim = e => {
     if (!dedos.delete(e.pointerId) || !d || dedos.size) return; const { levou, girou, casa } = d; el.style.cursor = '';

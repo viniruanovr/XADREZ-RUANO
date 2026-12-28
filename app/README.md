@@ -71,6 +71,16 @@ Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem
 - `src/aparelho.js`: instalar, atualizar e manter a tela acesa. A versão nova baixa sozinha; troca no menu, e no meio da partida só avisa. `public/troca.js` passa quem tinha a versão antiga para a nova.
 - No 3D a câmera fica presa no lado de cada jogador; os botões giram de 45 em 45 graus e voltam ao lugar. "Câmera livre", nos Ajustes, devolve o giro com o dedo. Um pode jogar no 2D e o outro no 3D.
 
+## Realidade aumentada (o tabuleiro na mesa da pessoa, pela câmera)
+
+- Botão "Na câmera", em cima do tabuleiro 3D. Só aparece onde funciona; `src/ra-tela.js` escolhe o caminho:
+  - Chrome do Android: joga de verdade em cima da mesa, por WebXR (`src/ra.js`). O aparelho precisa estar na [lista do ARCore](https://developers.google.com/ar/devices).
+  - App Android: a página de dentro de um app (WebView) não tem WebXR. O botão abre a mesma partida no Chrome, pelo link `novo#ra=modo,lado,nível,lances`. O que for jogado lá não volta para o app, e a partida guardada no Chrome não é tocada (`visita`, em `app.js`).
+  - iPhone e iPad: o Safari não tem WebXR. `src/ra-apple.js` monta um arquivo USDZ com a posição parada e o visualizador da Apple abre na câmera.
+- A cena não muda de tamanho nem de lugar. `ra.js` põe a câmera dentro de um grupo que converte metros em casas do tabuleiro; por isso cenas, sombra, toque e arrasto são os mesmos. O tabuleiro começa com 35 cm, o tamanho do impresso.
+- O laço de desenho usa `renderer.setAnimationLoop`: com a câmera aberta, quem dita os quadros é o WebXR. Trocar por `requestAnimationFrame` quebra a RA.
+- WebXR só abre em https ou localhost. Para testar no computador, sem câmera, ponha `tests/camera-de-mentira.js` na página antes do jogo.
+
 ## Conta, ranking e partida valendo
 
 - O servidor é um projeto Supabase. `supabase/migrations/` cria as tabelas, quem pode ler o quê e as contas do ranking; `supabase/functions/jogo/` recebe os pedidos do jogo. O aplicativo só lê: cada lance vai para a função, que refaz a partida com o mesmo `src/engine.js`, conta o tempo e diz quem venceu.

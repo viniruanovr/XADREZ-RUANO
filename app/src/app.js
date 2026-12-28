@@ -13,6 +13,7 @@ import { arruma, detecta, ligaPontas, naMesa, pintaPontas, sentaram, usaAparelho
 import { abre, aperta, desenha, limpa, registra, tira } from './historico.js';
 import { abreTela, acabou, conta, esquecePartidas, guardaPartida, ligaConta, paraDeProcurar, procura, semVolta, voltaValendo } from './conta.js';
 import { abreValendo, fimDe } from './valendo.js';
+import { doLink, ligaRA, pintaRA, saiRA } from './ra-tela.js';
 import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
 // ===== Interface do jogo =====
@@ -55,7 +56,7 @@ function renderHL() { mesa.renderHL(); }
 
 function renderSide() {
   const st = cur();
-  hud(); pintaPontas();
+  hud(); pintaPontas(); pintaRA();
   $('turnTok').style.background = G.over ? (G.over.win ? TEAM_COL[G.over.win] : '#C2643A') : TEAM_COL[st.turn];
   let txt, sub;
   if (G.over) { txt = G.over.title; sub = G.over.sub; }
@@ -261,6 +262,7 @@ mesa.onSkip = () => { S.pauseUntil = Math.min(S.pauseUntil, performance.now()); 
 
 // ---------- controles ----------
 function newGame() {
+  visita = false;
   resetClock(); G.id = Date.now(); G.ajuda = false;
   S.cpuToken++; G.thinking = false;
   G.states = [initialState()]; G.moves = []; G.sans = []; G.keys = [posKey(G.states[0])];
@@ -315,9 +317,10 @@ function syncControls() {
 }
 
 // ---------- salvar / continuar ----------
+let visita = false; // partida que veio do app só para a câmera: não toma o lugar da que está guardada neste navegador
 function save() {
   try {
-    if (G.mode === 'online' || R) return; localStorage.setItem('xadrezClay', JSON.stringify({
+    if (G.mode === 'online' || R || visita) return; localStorage.setItem('xadrezClay', JSON.stringify({
       clock:S.clock,bank:S.bank,limit:$('limit').value,mv: G.moves.map(m => [m.from, m.to, m.promo || '']), mode: G.mode, human: G.human, level: G.level, flipped: G.flipped, id: G.id, ajuda: G.ajuda
     }));
   } catch (e) { }
@@ -375,7 +378,7 @@ function lugares() {
 
 // ---------- menu inicial ----------
 function showStart(view) {
-  if (Clay.lab) return; saiRevisao(); viraJanela(); $('aviso').hidden = true; if (view === 'startHist') pintaHist(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
+  if (Clay.lab) return; saiRA(); saiRevisao(); viraJanela(); $('aviso').hidden = true; if (view === 'startHist') pintaHist(); $('startModal').classList.add('on'); $('loading').hidden = true; if (mesa.T3) mesa.T3.coberta = true; voltaBotao(); syncControls(); $('startModal').scrollTop = 0;
   for (const id of ['startAparelho', 'startHome', 'startSolo', 'startMulti', 'startDupla', 'startHist', 'startRank', 'startConta']) $(id).style.display = id === view ? '' : 'none';
   abreTela(view); if (!['startRank', 'startConta'].includes(view)) paraDeProcurar();
 }
@@ -524,18 +527,23 @@ window.voltar = () => {
 
 // ---------- início ----------
 async function start() {
-  pintaTela(); lugares(); boot(); load(); legend(); syncControls(); ligaApp();
+  pintaTela(); lugares(); boot(); load(); legend(); syncControls(); ligaApp(); ligaRA(aviso);
   const codigo = new URLSearchParams(location.search).get('sala');
   // o menu aparece na hora; o tabuleiro vai chegando por trás. Em aparelho que não abre o 3D, o 2D entra sozinho
   const abriu = () => { document.body.classList.add('pronta'); if (mesa.T3) { mesa.T3.coberta = $('startModal').classList.contains('on'); mesa.T3.lenta = sugere2d; } $('loading').hidden = true; mostraVisao(); };
   $('ja2d').onclick = async () => { await mesa.usa('2d', $('stage')); abriu(); };
+  const veio = codigo ? null : doLink();
   const seu = detecta(); usaAparelho(Clay.aparelho || seu); aparelhos(seu);
-  if (codigo) { usaAparelho(seu); showStart('startMulti'); $('mp2Code').value = codigo; joinGame(parseCode(codigo)); } else showStart('startAparelho');
+  if (codigo) { usaAparelho(seu); showStart('startMulti'); $('mp2Code').value = codigo; joinGame(parseCode(codigo)); } else if (veio) visitaRA(veio); else showStart('startAparelho');
   ligaConta({ joga: jogaValendo, convida: (url, b) => convida(b, url), aviso, tela: showStart, aoMudar: voltaBotao });
   const foi = await mesa.usa(Clay.visao, $('stage'), p => { $('loadBar').style.width = Math.round(p * 100) + '%'; }).catch(e => { console.warn('3D indisponível', e); return false; });
   if (!foi && !mesa.pronta) await mesa.usa('2d', $('stage'));
   abriu();
+  if (visita) { if (Clay.visao === '2d') await trocaVisao('3d'); if ($('abreRA').hidden) aviso('Este aparelho não tem realidade aumentada no navegador. Dá para seguir a partida por aqui.'); else aviso('Tudo pronto para pôr o tabuleiro na sua mesa.', 'Abrir a câmera', () => $('abreRA').click()); maybeCpu(); }
   if (location.hash === '#dev' && !codigo) openLab();
+}
+function visitaRA({ modo, lado, nivel, lances }) {
+  Object.assign(G, { mode: modo, human: lado, level: nivel, flipped: lado === 'b', id: Date.now(), ajuda: false }); if (modo === 'dupla') Clay.dupla = 'vira'; resetClock(); S.clock = { w: 0, b: 0 }; refaz(abre(lances)); visita = true; fechaMenu();
 }
 let sugeriu = false;
 function sugere2d() { if (sugeriu || Clay.visao === '2d') return; sugeriu = true; aviso('O 3D está pesado neste aparelho.', 'Jogar no 2D', () => trocaVisao('2d')); }
