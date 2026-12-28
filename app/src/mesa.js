@@ -32,7 +32,7 @@ async function monta3d(palco, progresso) {
   const [{ T3 }, { loadSkin }] = await Promise.all([import('./board3d.js'), import('./skin.js'), document.fonts.load('78px "Titan One"', 'a1').catch(() => 0)]); // a letra das casas é desenhada numa textura
   try { await loadSkin(tema().pecas, progresso); } catch (e) { console.warn('skin não carregou, usando as peças de reserva', e); }
   const el = palco.appendChild(document.createElement('div')); el.className = 'mesa3d';
-  try { T3.init(el); } catch (e) { el.remove(); throw e; } // aparelho sem WebGL
+  try { await T3.init(el); } catch (e) { el.remove(); throw e; } // aparelho sem WebGL
   await T3.lugar();
   el3 = el; el.hidden = T3.parada = Clay.visao !== '3d'; mesa.T3 = T3;
 }

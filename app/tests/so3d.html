@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>Só o 3D</title>
+<!-- npm run dev e abrir /tests/so3d.html: o tabuleiro sem telas nem menu, quadro a quadro. Para comparar os motores (src/motor.js). -->
+<style>body{margin:0;background:#000}#t,#t canvas{width:100vw;height:100vh;display:block}</style><div id="t"></div>
+<script type="module">
+import { T3 } from '/src/board3d.js'; import { loadSkin } from '/src/skin.js'; import { G, Clay } from '/src/state.js';
+Object.assign(window, { T3, G, Clay }); await document.fonts.load('78px "Titan One"', 'a1').catch(() => 0);
+await loadSkin('brazilian-core'); T3.passo = true; await T3.init(document.getElementById('t')); await T3.lugar(); T3.render();
+// quadro(ms, n): desenha n quadros a partir desse instante e espera a placa terminar
+window.quadro = async (t = 20000, n = 1) => { for (let i = 0; i < n; i++) { T3.quadro(t + i * 33); await new Promise(r => setTimeout(r)); } await T3.motorAtual().renderer.backend?.device?.queue.onSubmittedWorkDone(); };
+await quadro(20000, 2); window.pronto = true;
+</script>

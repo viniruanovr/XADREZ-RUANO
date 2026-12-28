@@ -16,7 +16,7 @@
     "@fontsource/titan-one": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
     "peerjs": "^1.5.4",
-    "three": "^0.159.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

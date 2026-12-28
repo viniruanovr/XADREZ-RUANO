@@ -30,6 +30,7 @@ import { particulas, acaso } from './particulas.js';
 import { ligaDedo } from './mesa.js';
 import { tema, aoTrocarTema } from './temas.js';
 import { montaCenario } from './cenario.js';
+import { criaMotor, semGpu, anotaSemGpu } from './motor.js';
 
 // peças com ossos: molde da escultura, corpo de corrida, o que faz parada e as cenas de movimento
 const FICHAS = {
@@ -79,7 +80,11 @@ function makePiece(code) {
 // peças com ossos: o corpo (com a coroa) anda sozinho e o pedestal (tronco e disco do time) sai de uma casa e brota na outra
 const atores = new WeakMap();
 // devolve à placa de vídeo a textura de ossos das peças que saem de cena
-const solta = raiz => raiz.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); });
+const solta = raiz => { raiz.traverse(m => { if (m.isSkinnedMesh) m.skeleton.dispose(); }); for (const o of raiz === pieceLayer ? raiz.children : [raiz]) saiu.add(o); };
+// o que saiu da cena libera a memória de vídeo só depois do quadro seguinte: o que entrou no lugar já aproveitou os programas prontos
+const saiu = new Set();
+function varre() { for (const o of fxVistos) if (!o.parent) { saiu.add(o); fxVistos.delete(o); } if (!saiu.size) return; for (const o of saiu) o.traverse(m => { if (m.isMesh) m.dispose(); }); saiu.clear(); }
+const fxVistos = new Set(), anota = e => fxVistos.add(e.child);
 function montaBoneco(g, model, disc, corre) {
   const corpo = new THREE.Group(), escultura = new THREE.Group(), ped = new THREE.Group(), tronco = model.getObjectByName('tronco'), e = model.scale.x;
   corpo.name = 'corpo'; escultura.name = 'escultura'; ped.name = 'pedestal'; corpo.scale.setScalar(e);
@@ -140,16 +145,13 @@ function labelTex(txt, cor) {
 }
 
 // ---------- cena ----------
-let renderer, sol, scene, camera, pieceLayer, hlLayer, boardPlane, host, ceuAlto, contra, moldura, lugar = null, reflexo = null, tabuleiro, pedidoLugar = 0;
+let motor, renderer, sol, scene, camera, pieceLayer, hlLayer, boardPlane, host, ceuAlto, contra, moldura, azulejos, lugar = null, reflexo = null, ceuFoto = null, tabuleiro, pedidoLugar = 0;
 const cam = { theta: 0, phi: PHI, radius: 14, tTheta: 0 };
 const tweens = [];
 let pieceObjs = new Map();
 
-T3.init = function (el) {
-  host = el;
-  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+T3.init = async function (el) {
+  host = el; motor = await criaMotor(querMotor(), caiuGpu); renderer = motor.renderer;
   el.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(38, 1, .2, 220);
@@ -160,16 +162,16 @@ T3.init = function (el) {
   scene.add(sun);
   contra = new THREE.DirectionalLight('#FFD9B0', .5); contra.position.set(-6, 5, -4); scene.add(contra);
 
-  T3.grain = granulado(); scene.add(fx);
+  T3.grain = granulado(); scene.add(fx); fx.addEventListener('childadded', anota);
   boardPlane = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8)); boardPlane.position.y = -.01; boardPlane.visible = false; scene.add(boardPlane); // só para o toque achar a casa
   makePortraits();
   pieceLayer = new THREE.Group(); scene.add(pieceLayer);
-  hlLayer = new THREE.Group(); scene.add(hlLayer);
+  hlLayer = new THREE.Group(); scene.add(hlLayer); hlLayer.addEventListener('childadded', anota);
 
   montaTabuleiro(); aoTrocarTema(() => T3.lugar());
   new ResizeObserver(resize).observe(el); T3.qualidade();
   ligaPonteiro();
-  requestAnimationFrame(loop);
+  if (!T3.passo) requestAnimationFrame(loop);
 };
 
 // ---------- o lugar: tabuleiro e cenário do tema em uso ----------
@@ -188,7 +190,7 @@ function montaTabuleiro() {
   const board = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8), [beira, beira, top, beira, beira, beira]); board.position.y = -.01; board.receiveShadow = true; g.add(board);
   const lab = (txt, x, z, gira) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), new THREE.MeshBasicMaterial({ map: labelTex(txt, c.letra), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(x, .002, z); if (gira) m.rotation.z = Math.PI; g.add(m); };
   for (let i = 0; i < 8; i++) { lab('abcdefgh'[i], i - 3.5, 4.35); lab('abcdefgh'[i], i - 3.5, -4.35, true); lab(String(8 - i), -4.35, i - 3.5); lab(String(8 - i), 4.35, i - 3.5, true); }
-  scene.add(tabuleiro = g);
+  motor.azulejo(azulejos = board, 2); scene.add(tabuleiro = g);
 }
 // carrega o cenário e só então troca, para nunca aparecer um lugar pela metade; se faltar arquivo, vale a varanda, que não baixa nada
 T3.lugar = async () => {
@@ -196,7 +198,7 @@ T3.lugar = async () => {
   try { novo = await montaCenario(t, T3.grain); } catch (e) { console.warn('cenário não carregou', e); novo = await montaCenario({ cenario: 'varanda' }, T3.grain); }
   if (vez !== pedidoLugar) { novo.solta(); return; }
   if (lugar) { lugar.grupo.removeFromParent(); lugar.solta(); } reflexo?.dispose(); reflexo = null;
-  lugar = novo; montaTabuleiro(); vasos.splice(0, vasos.length, ...lugar.vasos);
+  lugar = novo; ceuFoto = lugar.ceu.isMesh ? lugar.ceu.material : null; if (ceuFoto) motor.ceu(lugar.ceu); montaTabuleiro(); vasos.splice(0, vasos.length, ...lugar.vasos);
   const l = lugar.luz; ceuAlto.color.set(l.alto); ceuAlto.groundColor.set(l.baixo); sol.color.set(l.sol); sol.intensity = l.forca; sol.position.set(...l.de); contra.intensity = l.lado; renderer.toneMappingExposure = l.exposicao;
   const dist = sol.position.length(); Object.assign(sol.shadow.camera, { left: -l.alcance, right: l.alcance, top: l.alcance, bottom: -l.alcance, near: Math.max(1, dist - 30), far: dist + 14 }); sol.shadow.camera.updateProjectionMatrix(); sol.shadow.normalBias = l.alcance > 8 ? .03 : 0;
   scene.fog = lugar.nevoa; scene.background = lugar.ceu.isColor ? lugar.ceu : null; scene.add(lugar.grupo); T3.time(); T3.qualidade();
@@ -206,7 +208,7 @@ T3.time = () => lugar?.lado(G.mode === 'dupla' ? 'w' : G.human);
 // o próprio lugar ilumina e reflete nas peças; só na qualidade alta e na média
 function reflete(n) {
   const forca = lugar?.luz.reflexo;
-  if (n && forca && !reflexo) { const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), m = lugar.ceu.clone(); m.material = m.material.clone(); m.material.color.setScalar(forca); s.add(m); const antesDe = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; reflexo = p.fromScene(s, 0, .1, 200); renderer.toneMapping = antesDe; m.material.dispose(); p.dispose(); }
+  if (n && forca && !reflexo) { const p = motor.pmrem(), s = new THREE.Scene(), m = lugar.ceu.clone(); m.material = ceuFoto.clone(); m.material.color.setScalar(forca); s.add(m); const antesDe = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; reflexo = p.fromScene(s, 0, .1, 200); renderer.toneMapping = antesDe; m.material.dispose(); p.dispose(); }
   scene.environment = n && reflexo ? reflexo.texture : null; if (lugar) ceuAlto.intensity = lugar.luz.claro * (scene.environment ? .35 : 1);
 }
 
@@ -221,17 +223,38 @@ function resize() {
 // ---------- qualidade: 2 alta, 1 média, 0 leve ----------
 const medidas = [];
 T3.qualidade = () => {
-  const n = Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade], lado = n === 2 ? 2048 : 1024;
+  const n = nivelAgora(), lado = n === 2 ? 2048 : 1024;
   renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.5, 2][n])); interval = n ? 0 : 30;
   sol.castShadow = n > 0; if (sol.shadow.mapSize.x !== lado) { sol.shadow.mapSize.set(lado, lado); sol.shadow.map?.dispose(); sol.shadow.map = null; }
-  reflete(n); medidas.length = 0; resize();
+  motor.ajusta(comEfeitos(), sol); reflete(n); medidas.length = 0; resize(); acertaMotor();
 };
+// ---------- motor: WebGPU onde houver (média e alta), WebGL no resto. Ver src/motor.js ----------
+let pedidoMotor = 0, soGl = false, pronto = null;
+const nivelAgora = () => Clay.qualidade === 'auto' ? Clay.nivel : { alta: 2, media: 1, leve: 0 }[Clay.qualidade];
+// reflexo, sombra de contato e fundo desfocado; no celular só entram para quem escolhe a qualidade Alta
+const comEfeitos = () => Clay.efeitos && nivelAgora() === 2 && (Clay.qualidade === 'alta' || Clay.aparelho !== 'celular');
+const querMotor = () => !soGl && Clay.avancado && nivelAgora() > 0 && !semGpu() ? 'gpu' : 'gl';
+const caiuGpu = () => { anotaSemGpu(); acertaMotor(); };
+// o WebGPU alarga os índices dos ossos para 32 bits dentro da própria malha; o WebGL só os entende em 16
+function ossosEm16() { for (const raiz of [scene, ...Object.values(proto)]) raiz.traverse(o => { const a = o.isSkinnedMesh && o.geometry.attributes.skinIndex; if (a && a.array.constructor !== Uint16Array) { a.array = new Uint16Array(a.array); a.needsUpdate = true; } }); }
+async function acertaMotor() {
+  const quer = querMotor(), vez = ++pedidoMotor; if (!motor || motor.tipo === quer) return;
+  const novo = await criaMotor(quer, caiuGpu);
+  if (vez !== pedidoMotor || novo.tipo === motor.tipo) { novo.solta(); return; }
+  const velho = motor, tela = novo.renderer.domElement; reflexo?.dispose(); reflexo = null; scene.environment = null; sol.shadow.map?.dispose(); sol.shadow.map = null;
+  motor = novo; renderer = novo.renderer; velho.renderer.domElement.replaceWith(tela); mao = null; ligaPonteiro(); renderer.toneMappingExposure = lugar?.luz.exposicao ?? 1.05;
+  if (motor.tipo === 'gl') { ossosEm16(); for (const c of [camera, sol.shadow.camera]) { c.coordinateSystem = THREE.WebGLCoordinateSystem; c.updateProjectionMatrix(); } } // cada motor mede a profundidade de um jeito
+  sol.shadow.map = null; montaTabuleiro(); if (ceuFoto) { if (lugar.ceu.material !== ceuFoto) lugar.ceu.material.dispose(); lugar.ceu.material = ceuFoto; motor.ceu(lugar.ceu); }
+  velho.solta(); sol.shadow.map = null; T3.qualidade();
+}
+// quem só funciona no WebGL (realidade aumentada) pede 'gl' ao entrar e chama sem nada ao sair
+T3.usaMotor = async qual => { soGl = qual === 'gl'; await acertaMotor(); return renderer; };
 // no automático, mede os quadros durante o jogo e desce um degrau se o aparelho não acompanha
 function mede(ms) {
   if (Clay.qualidade !== 'auto' || Clay.lab || ms > 1000 || medidas.push(ms) < 110) return;
   const m = medidas.splice(0).slice(20).sort((a, b) => a - b), media = m.reduce((a, b) => a + b) / m.length; // os 20 primeiros são a placa de vídeo se preparando
   const limitado = m[4] > 31 && m[85] < 36; // tela presa em 30 quadros para poupar bateria: não é lentidão
-  if (Clay.nivel && media > 24 && !limitado) { Clay.nivel--; guardaAjustes(); T3.qualidade(); }
+  if (Clay.nivel && media > 24 && !limitado) { /* no WebGPU, os efeitos pesados saem antes da nitidez */ if (motor.tipo === 'gpu' && comEfeitos()) Clay.efeitos = false; else Clay.nivel--; guardaAjustes(); T3.qualidade(); }
   else if (!Clay.nivel && media > 60) T3.lenta?.();
 }
 
@@ -259,9 +282,12 @@ function inclina() {
 }
 const sqPos = i => new THREE.Vector3((i & 7) - 3.5, .02, (i >> 3) - 3.5);
 
+if (import.meta.env?.DEV) { T3.quadro = t => { lastFrame = -1e9; loop(t); }; T3.motorAtual = () => motor; } // T3.passo: só desenha quando mandam (tests/so3d.html)
 function loop(t) {
-  requestAnimationFrame(loop);
-  if (document.hidden || T3.parada || T3.coberta) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
+  if (!T3.passo) requestAnimationFrame(loop);
+  // no WebGPU, um quadro escondido atrás do menu já prepara os programas da placa: a partida não abre travando
+  const prepara = T3.coberta && !T3.parada && motor.tipo === 'gpu' && motor !== pronto && pieceLayer.children.length > 0;
+  if (document.hidden || T3.parada || (T3.coberta && !prepara)) { medidas.length = 0; return; } if (t - lastFrame < interval) return; mede(t - lastFrame); lastFrame = t;
   // câmera
   cam.theta += (cam.tTheta - cam.theta) * (1 - Math.exp(-Math.min(.1, (t - antes) / 1000) * 7.5));
   lugar?.anda(t, Clay.reduce || !Clay.fx || interval > 0, camera.position);
@@ -285,7 +311,7 @@ function loop(t) {
   // orientação fixa: cada peça fica virada como foi posta no tabuleiro, sem seguir a câmera
   pieceLayer.children.forEach(o => { const f = o.children[0]; if (f && !o.userData.riding) f.rotation.y = o.userData.yaw; });
   idle(t, Math.min(.1, (t - antes) / 1000)); antes = t; inclina();
-  renderer.render(scene,camera);
+  motor.desenha(scene, camera, lado && lado.peso > .5 ? camera.position.distanceTo(mira) : 0); pronto = motor; varre();
 }
 
 // Dentro de T3. Passos visuais independentes do estado da partida.
@@ -482,7 +508,7 @@ return {ms,dur,rumo:u,hit:cena.hit/dur,poe:t=>{
   while(ev<cena.eventos.length&&s>=cena.eventos[ev][0]){const [q,k]=cena.eventos[ev++];if(t>=1)continue;som(k);if(k==='pousa'&&coroa)setTimeout(()=>som('coroa'),70);if(k==='poeira'||k==='pousa'&&!cena.junto)poeira(aqui,k==='pousa'?6:4)}
   segue(s,t);
 },fim(){
-  chuva?.fim();velho.removeFromParent();corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.rotation.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
+  chuva?.fim();velho.removeFromParent();saiu.add(velho);corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);corpo.scale.setScalar(alt);ped.position.set(0,0,0);ped.rotation.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;
   escultura.visible=true;if(corre)corre.visible=false;if(coroa){noAlto.cabeca.add(coroa);coroa.position.copy(b.coroaBase);coroa.rotation.set(0,0,0)}b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;if(bote)o.position.copy(A);fim();done()
 }};
 }
@@ -554,7 +580,7 @@ return {ms,dur:cena.dur,rumo:u,hit:cena.hit/cena.dur,poe:t=>{
     if(k==='pulo'&&!latiu&&pertoDeCao(A,B)){latiu=true;setTimeout(()=>som('late'),260);setTimeout(()=>som('late'),470)}}
   segue(s,t);
 },fim(){
-  vizinhas?.(-1);velho.removeFromParent();if(rico){rua.fim();luz.removeFromParent();luz.material.dispose()}corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;fim();done()
+  vizinhas?.(-1);velho.removeFromParent();saiu.add(velho);if(rico){rua.fim();luz.removeFromParent();luz.material.dispose()}corpo.position.set(0,0,0);corpo.rotation.set(0,0,0);ped.position.set(0,0,0);ped.scale.setScalar(1);ped.visible=true;b.aplica(f.sentada);atores.get(o).mem.v=null;o.userData.anim=false;fim();done()
 }};
 }
 const PERTO=2.3,pertoDeCao=(A,B)=>[...pieceObjs.values()].some(o=>!o.userData.anim&&o.userData.boneco==='caramelo'&&Math.min(o.position.distanceTo(A),o.position.distanceTo(B))<PERTO);
@@ -687,7 +713,7 @@ if(m){
 }
 if(preview)hlLayer.clear();else T3.renderHL()
 };
-T3.stats=()=>({pieces:pieceLayer.children.length,effects:fx.children.length,tracks:tweens.length,draws:renderer.info.render.calls,memory:renderer.info.memory});
+T3.stats=()=>({motor:motor.tipo,efeitos:motor.tipo==='gpu'&&comEfeitos(),nivel:nivelAgora(),pieces:pieceLayer.children.length,effects:fx.children.length,tracks:tweens.length,draws:renderer.info.render.calls,memory:renderer.info.memory});
 
 
 // destaques
