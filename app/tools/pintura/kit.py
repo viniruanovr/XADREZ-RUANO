@@ -55,10 +55,8 @@ def pinta(n,time,sombra=.30):
     for i,c in enumerate(CORES):
         m=r==i
         if not m.any(): continue
-        ref=np.median(L[m]);k=np.clip(L/max(ref,1),.72,1.18);k[(L<ref*.55)|(L>ref*1.6)]=1;k=gaussian_filter(k,1.2);tinta=rgb(c)*(1.55 if c=='preto' and time=='vermelho' and n in('rainha','corrida') else 1) # onça-preta um pouco acima do filamento: na tela, o preto puro come o relevo
+        ref=np.median(L[m]);k=np.clip(L/max(ref,1),.72,1.18);k[(L<ref*.55)|(L>ref*1.6)]=1;k=gaussian_filter(k,1.2);liso=c=='preto' and time=='vermelho' and n in('rainha','corrida');k=k*0+1 if liso else k;tinta=rgb(c)*(1.55 if liso else 1) # onça-preta: uma cor só, sem o sombreado das pintas antigas, um pouco acima do filamento: na tela, o preto puro come a forma
         a[m]=np.clip(tinta*(1+(k[m][:,None]-1)*sombra/.30*.45),0,255)
-    if time=='vermelho' and n in('rainha','corrida'): # as pintas da onça-preta: em relevo na peça física, meio tom abaixo do pelo aqui
-        y=(corre if n=='corrida' else transfere)(n,'amarelo')[0];a[(y==CORES.index('preto'))&(r==CORES.index('preto'))]*=.45
     fora=distance_transform_edt(r<0,return_distances=False,return_indices=True);a=a[fora[0],fora[1]] # o vazio da textura leva a cor do pedaço vizinho: de longe, nada vaza na emenda
     im=Image.fromarray(a.astype('u1')).resize((R,R),Image.BOX);im.save(f'{SAI}/{n}{"" if time=="amarelo" else "-vermelho"}.webp',quality=90,method=5)
 if __name__=='__main__':

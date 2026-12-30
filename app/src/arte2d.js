@@ -5,7 +5,7 @@ const T = '#2A1A10', CREME = '#FFF6E3', CLARO = '#F3E8D0';
 const BARRO = ['#C0622D', '#9A4A1F', '#D98350'], COROA = '#F1B92B', PRETO = '#2B2724';
 const TIME = {
   w: { disco: '#F1B92B', luz: '#FFD766', borda: '#B47C10', friso: '#FFF1B8', fita: '#F1B92B', pelo: [BARRO[0], BARRO[1], '#C0622D'], moto: ['#F7C22F', '#FFE79A', '#D39A12'], ave: ['#2560B4', '#5C93DE'], onca: ['#F1B92B', PRETO, PRETO, PRETO, BARRO[0]] },
-  b: { disco: '#C8141E', luz: '#EA4650', borda: '#730A12', friso: '#FFC9C4', fita: '#C8141E', pelo: ['#6B422B', '#4B2B1B', '#5A3623'], moto: ['#DA1C27', '#FF928C', '#960F18'], ave: ['#D01A25', '#EF6A70'], onca: ['#35302F', BARRO[0], '#F1B92B', BARRO[0], '#C8141E'] }
+  b: { disco: '#C8141E', luz: '#EA4650', borda: '#730A12', friso: '#FFC9C4', fita: '#C8141E', pelo: ['#6B422B', '#4B2B1B', '#5A3623'], moto: ['#DA1C27', '#FF928C', '#960F18'], ave: ['#D01A25', '#EF6A70'], onca: ['#35302F', BARRO[0], '#E3202B', BARRO[0], '#C8141E'] }
 };
 // t = cores do time; pelo do cachorro, moto, ave e onça (pelo, dentro da orelha, olho, nariz, coleira) também mudam. Traço padrão: tinta escura de 3
 const DESENHO = {
