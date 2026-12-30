@@ -17,7 +17,7 @@ import { boot, hud, openLab, resetClock, steps, tick } from './ui.js';
 
 // ===== Interface do jogo =====
 const TEAM_NAME = { w: 'Amarelo', b: 'Vermelho' };
-const TEAM_COL = { w: '#F2C230', b: '#D3132B' };
+const TEAM_COL = { w: '#F1B92B', b: '#C8141E' };
 const NOME_CURTO = { k: 'Rei', q: 'Rainha', r: 'Torre', b: 'Bispo', n: 'Cavalo', p: 'Peão' };
 // quem está do outro lado: [nome, "de quem", começo de frase]
 const modo = () => R ? R.p.modo : G.mode; // revendo, vale o tipo da partida que está sendo revista
@@ -199,7 +199,7 @@ function tryMove(from, to) {
 function askPromo(ms) {
   const col = cur().turn; viraJanela(col);
   $('promoGrid').innerHTML = ['q', 'r', 'b', 'n'].map(k => `<button data-k="${k}">${useSvg(col + k)}<span>${NOME_CURTO[k]}</span></button>`).join('');
-  $('promoModal').classList.add('on');
+  $('promoModal').querySelector('h2').textContent = col === 'w' ? 'O caramelo chegou lá!' : 'O vira-lata chegou lá!'; $('promoModal').classList.add('on');
   $('promoGrid').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     $('promoModal').classList.remove('on');
@@ -340,10 +340,10 @@ function load() {
 
 // ---------- legenda ----------
 function legend() {
-  const info = [['p', 'Caramelo', 'É o peão. Anda uma casa para a frente, ou duas na saída, e captura na diagonal.'], ['n', 'Motoboy', 'É o cavalo. Anda em L e é o único que passa por cima dos outros.'],
+  const info = [['p', 'Caramelo e vira-lata', 'São os peões. Andam uma casa para a frente, ou duas na saída, e capturam na diagonal.'], ['n', 'Motoboy', 'É o cavalo. Anda em L e é o único que passa por cima dos outros.'],
     ['b', 'Espada-de-são-jorge', 'É o bispo. Anda na diagonal, quantas casas quiser.'], ['r', 'Filtro de barro', 'É a torre. Anda em linha reta, quantas casas quiser.'],
-    ['q', 'Onça-pintada', 'É a rainha. Anda para qualquer lado, quantas casas quiser.'], ['k', 'Arara-azul', 'É o rei. Anda uma casa para qualquer lado. Quem deixa o rei sem saída perde.']];
-  $('legend').innerHTML = info.map(([k, a, b]) => `<figure><img src="${imagem('w' + k)}" alt=""><b>${a}</b><small>${b}</small></figure>`).join('');
+    ['q', 'Onça-pintada e onça-preta', 'São as rainhas. Andam para qualquer lado, quantas casas quiserem.'], ['k', 'Arara-azul e arara-vermelha', 'São os reis. Andam uma casa para qualquer lado. Quem deixa o rei sem saída perde.']];
+  $('legend').innerHTML = info.map(([k, a, b]) => `<figure><span class="par"><img src="${imagem('w' + k)}" alt=""><img src="${imagem('b' + k)}" alt=""></span><b>${a}</b><small>${b}</small></figure>`).join('');
   // figurinhas dos menus; "p", "n" e "q" são os adversários
   document.querySelectorAll('[data-peca]').forEach(i => { const p = i.dataset.peca; i.src = imagem(p.length > 1 ? p : 'b' + p); });
   // as peças na capa, pousadas em zigue-zague em cima do nome

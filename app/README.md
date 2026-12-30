@@ -35,8 +35,11 @@ Para criar outro (Golden City, por exemplo):
 
 ## Cores dos times
 Amarelo (`w`) e Vermelho (`b`). As coroas são amarelas nos dois. Cada peça tem `nome.webp` (Amarelo) e `nome-vermelho.webp`.
-- `tools/pintura/mapa.py` diz em que ponto da peça fica cada pixel da textura; `tools/pintura/pintar.py` usa isso para pintar por parte (tampa, borda do vaso, ponta da asa) sem mexer na escultura. As texturas de origem ficam fora do Git, em `xadrez-brasil/identidade/texturas-originais`.
-- `src/enfeites.js`: o pelo do caramelo Vermelho e a gola de bandeirinhas da onça, montados na hora. Ligados pelo campo `enfeite` do `skin.json`. Regra para qualquer enfeite ou pintura nova: tem de servir também para a impressão (bico 0,4 mm), com relevo de 1,2 mm ou mais de espessura, traço pintado de 1 mm ou mais, sem ponta solta e com cor em área cheia.
+- O jogo e o tabuleiro impresso usam as mesmas cores e as mesmas peças (pedido do Vinícius, 29/12/2026). Mudou em um, muda no outro. Base, galho e vaso são terracota nos dois times; muda só o que representa o time. Paleta: terracota #C0622D, amarelo #F1B92B, vermelho #C8141E, azul #1C4E93, preto #1A1A1A, creme #F3E8D0, verde #1F5A2C, marrom #5A3623.
+- `tools/pintura/kit.py` pinta a textura do jogo copiando a cor da peça do kit (os GLB por cor de `xadrez-brasil/impressao/pecas/multicor-v3`, fora do Git). Precisa dos mapas de `tools/pintura/mapa.py` em 2048. `tools/pintura/pintar.py` é o jeito antigo, guardado. Folha de conferência: `/tools/articular/times.html`.
+- O vira-lata (peão do Vermelho) é a própria peça impressa, reduzida e com os ossos do caramelo: `python tools/articular/caramelo.py peao_vermelho.glb cores.json saida`. No `skin.json`, `porTime` diz que um time usa outra escultura.
+- O cavalo fica a 45 graus (`giro` no `skin.json`), como no kit, porque a moto passa da casa de 38 mm.
+- `src/enfeites.js`: o pelo do vira-lata quando ele corre, montado na hora. Ligado pelo campo `enfeite` do `skin.json`. Regra para qualquer enfeite ou pintura nova: tem de servir também para a impressão (bico 0,4 mm), com relevo de 1,2 mm ou mais de espessura, traço pintado de 1 mm ou mais, sem ponta solta e com cor em área cheia.
 - Cores que acompanham o time fora da textura: disco (`TEAM3`), pálpebras (`rosto.js`), penas soltas (`particulas.js`), bag (`duplas.js`), 2D (`arte2d.js`) e mesa (`temas.js`).
 
 ## Colocar uma peça nova

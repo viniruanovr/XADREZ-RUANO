@@ -61,7 +61,7 @@ function makePiece(code) {
     // disco na cor do time: identifica o lado mesmo com a câmera de cima
     if (model) { const disc = C(.44, .45, .035, TEAM3[code[0]].c, 0, .0175, 0); disc.name = 'time'; if (boneco) montaBoneco(g, model, disc, skinCorrida(code)); else wrap.add(disc); } wrap.userData.code = code; wrap.userData.boneco = boneco;
     // como num tabuleiro de verdade: cada time de frente para o adversário
-    wrap.userData.yaw = code[0] === 'w' ? Math.PI : 0;
+    wrap.userData.yaw = (code[0] === 'w' ? Math.PI : 0) + (model?.userData.giro || 0) * Math.PI / 180;
     proto[code] = wrap;
   }
   const o = proto[code].userData.boneco ? clonaBoneco(proto[code]) : proto[code].clone();
@@ -119,13 +119,15 @@ function tileTexture(cor) {
     if ((r + c) % 2) {
       x.fillStyle = cor.escura; x.fillRect(X, Y, Q, Q);
       x.fillStyle = cor.flor;
+      // o mesmo desenho da lajota impressa: um arco em cada canto, a flor de quatro pétalas e uma folha entre elas
       for (const [dx, dy, a] of [[0, 0, 0], [Q, 0, 90], [Q, Q, 180], [0, Q, 270]]) {
-        x.save(); x.translate(X + dx, Y + dy); x.rotate(a * Math.PI / 180); x.fill(new Path2D('M0 0h10a10 10 0 0 1-10 10z')); x.restore();
+        x.save(); x.translate(X + dx, Y + dy); x.rotate(a * Math.PI / 180); x.fill(new Path2D('M5.5 0H11A11 11 0 0 1 0 11V5.5A5.5 5.5 0 0 0 5.5 0z')); x.restore();
+        x.save(); x.translate(X + 20, Y + 20); x.rotate((a + 45) * Math.PI / 180); x.fill(new Path2D('M0 12.6Q3.2 9.9 0 7.2Q-3.2 9.9 0 12.6z')); x.restore();
       }
       x.fill(new Path2D(`M${X + 20} ${Y + 8}Q${X + 26} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 14} ${X + 20} ${Y + 8}ZM${X + 20} ${Y + 32}Q${X + 26} ${Y + 26} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 26} ${X + 20} ${Y + 32}ZM${X + 8} ${Y + 20}Q${X + 14} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 14} ${Y + 26} ${X + 8} ${Y + 20}ZM${X + 32} ${Y + 20}Q${X + 26} ${Y + 14} ${X + 20} ${Y + 20}Q${X + 26} ${Y + 26} ${X + 32} ${Y + 20}Z`));
-      x.fillStyle = cor.miolo; x.beginPath(); x.arc(X + 20, Y + 20, 2.2, 0, 7); x.fill();
+      x.fillStyle = cor.miolo; x.beginPath(); x.arc(X + 20, Y + 20, 2.5, 0, 7); x.fill();
     } else { x.fillStyle = cor.clara; x.fillRect(X, Y, Q, Q); }
-    x.strokeStyle = 'rgba(42,26,16,.22)'; x.lineWidth = .8; x.strokeRect(X + .4, Y + .4, Q - .8, Q - .8);
+    x.strokeStyle = cor.rejunte || 'rgba(42,26,16,.22)'; x.lineWidth = cor.rejunte ? .7 : .8; x.strokeRect(X + .35, Y + .35, Q - .7, Q - .7);
   }
   const tx = new THREE.CanvasTexture(cv);
   tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
@@ -179,15 +181,19 @@ function granulado() {
   const g = new THREE.CanvasTexture(cv); g.wrapS = g.wrapT = THREE.RepeatWrapping; return g;
 }
 // o tabuleiro é uma peça solta em cima da mesa: moldura, friso, casas e letras
+const LADO = 8.78, ALTO = .19;
 function montaTabuleiro() {
   const c = tema().tabuleiro, g = new THREE.Group();
   if (tabuleiro) { tabuleiro.removeFromParent(); tabuleiro.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.map) { m.map.dispose(); m.dispose(); } }); }
-  moldura = new THREE.Mesh(new THREE.BoxGeometry(9.3, .4, 9.3), M(c.moldura, .72)); moldura.position.y = -.21; moldura.castShadow = moldura.receiveShadow = true; g.add(moldura);
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(8.16, .02, 8.16), M(c.friso || COL.ink)); lip.position.y = -.005; g.add(lip);
+  // medidas do tabuleiro impresso (casa de 38 mm = 1): 334 mm de lado, canto de 6 mm e 7 mm de altura
+  const L = LADO / 2, R = .16, f = new THREE.Shape().moveTo(-L + R, -L).lineTo(L - R, -L).absarc(L - R, -L + R, R, -Math.PI / 2, 0).lineTo(L, L - R).absarc(L - R, L - R, R, 0, Math.PI / 2).lineTo(-L + R, L).absarc(-L + R, L - R, R, Math.PI / 2, Math.PI).lineTo(-L, -L + R).absarc(-L + R, -L + R, R, Math.PI, Math.PI * 1.5);
+  moldura = new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: ALTO - .03, bevelThickness: .015, bevelSize: .015, bevelOffset: -.015, bevelSegments: 2, curveSegments: 6 }).rotateX(-Math.PI / 2), M(c.moldura, .72)); moldura.position.y = -.01 - ALTO + .015; moldura.castShadow = moldura.receiveShadow = true; g.add(moldura);
+  // filete fino correndo por dentro da moldura
+  for (const [w, x, z] of [[1, 0, 1], [1, 0, -1], [0, 1, 0], [0, -1, 0]]) { const lip = new THREE.Mesh(new THREE.BoxGeometry(w ? 8.225 : .042, .012, w ? .042 : 8.225), M(c.friso || COL.ink)); lip.position.set(x * 4.0915, -.01, z * 4.0915); g.add(lip); }
   const tiles = tileTexture(c), top = new THREE.MeshStandardMaterial({ map: tiles, bumpMap: tiles, bumpScale: .025, roughness: c.brilho || .6 }), beira = M(c.moldura);
   const board = new THREE.Mesh(new THREE.BoxGeometry(8, .06, 8), [beira, beira, top, beira, beira, beira]); board.position.y = -.01; board.receiveShadow = true; g.add(board);
   const lab = (txt, x, z, gira) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .42), new THREE.MeshBasicMaterial({ map: labelTex(txt, c.letra), transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(x, .002, z); if (gira) m.rotation.z = Math.PI; g.add(m); };
-  for (let i = 0; i < 8; i++) { lab('abcdefgh'[i], i - 3.5, 4.35); lab('abcdefgh'[i], i - 3.5, -4.35, true); lab(String(8 - i), -4.35, i - 3.5); lab(String(8 - i), 4.35, i - 3.5, true); }
+  for (let i = 0; i < 8; i++) { lab('abcdefgh'[i], i - 3.5, 4.25); lab('abcdefgh'[i], i - 3.5, -4.25, true); lab(String(8 - i), -4.25, i - 3.5); lab(String(8 - i), 4.25, i - 3.5, true); }
   scene.add(tabuleiro = g);
 }
 // carrega o cenário e só então troca, para nunca aparecer um lugar pela metade; se faltar arquivo, vale a varanda, que não baixa nada
@@ -199,7 +205,7 @@ T3.lugar = async () => {
   lugar = novo; montaTabuleiro(); vasos.splice(0, vasos.length, ...lugar.vasos);
   const l = lugar.luz; ceuAlto.color.set(l.alto); ceuAlto.groundColor.set(l.baixo); sol.color.set(l.sol); sol.intensity = l.forca; sol.position.set(...l.de); contra.intensity = l.lado; renderer.toneMappingExposure = l.exposicao;
   const dist = sol.position.length(); Object.assign(sol.shadow.camera, { left: -l.alcance, right: l.alcance, top: l.alcance, bottom: -l.alcance, near: Math.max(1, dist - 30), far: dist + 14 }); sol.shadow.camera.updateProjectionMatrix(); sol.shadow.normalBias = l.alcance > 8 ? .03 : 0;
-  scene.fog = lugar.nevoa; scene.background = lugar.ceu.isColor ? lugar.ceu : null; scene.add(lugar.grupo); T3.time(); T3.qualidade();
+  scene.fog = lugar.nevoa; scene.background = lugar.ceu.isColor ? lugar.ceu : null; lugar.grupo.position.y = .41 - ALTO - .01; /* os cenários foram feitos com a mesa em -0,41: ela sobe até encostar no tabuleiro */ scene.add(lugar.grupo); T3.time(); T3.qualidade();
 };
 // a mesa veste a cor de quem joga neste aparelho; com os dois no mesmo aparelho fica a do Amarelo
 T3.time = () => lugar?.lado(G.mode === 'dupla' ? 'w' : G.human);

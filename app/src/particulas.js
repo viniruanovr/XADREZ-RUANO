@@ -10,7 +10,7 @@ const TIPOS = {
   pena: [esfera, '#1f52c0', 1, [.24, .06, 1]], poeira: [esfera, '#ecd9ad', .55, [1, .8, 1]], fagulha: [esfera, '#ffd24a', .95, [1, 1, 1]]
 };
 // a pena tem a cor da arara de cada time
-const PENA = { w: '#2a72cf', b: '#d8182b' };
+const PENA = { w: '#2560B4', b: '#C8141E' };
 const tinta = {}, O = new THREE.Object3D(), sat = x => Math.min(1, Math.max(0, x));
 
 /* lista: { tipo, t: quando nasce, vida, p: [ao longo do caminho, altura, para o lado], v: velocidade, g: gravidade, r: tamanho, gira, fica: nasce e murcha no lugar }

@@ -1,8 +1,10 @@
-"""Caramelo (peao): base | cachorro com ossos. uso: python caramelo.py alta.glb basecolor.jpg pasta_saida"""
+"""Caramelo (peao): base | cachorro com ossos. uso: python caramelo.py alta.glb basecolor.jpg pasta_saida
+Vira-lata (peao do Vermelho): os mesmos ossos na peca do kit. uso: python caramelo.py peao_vermelho.glb cores.json pasta_saida"""
 import sys, numpy as np, manifold3d as mf
 from comum import *
 glb, jpg, saida = sys.argv[1:4]
-S, P, N, C = carregar(glb, jpg)
+VIRA = jpg.endswith('.json'); NOME = 'vira-lata' if VIRA else 'peao'
+S, P, N, C = (carregar_kit if VIRA else carregar)(glb, jpg)
 
 # ---- cortes: o topo da base e levemente abaulado ----
 DOMO = [(0, .2335), (.14, .2325), (.17, .2250), (.20, .2178), (.225, .2128), (.245, .2060), (.30, .19)]
@@ -17,7 +19,7 @@ rabo = tubo(linha, raio)
 garupa = mf.Manifold.sphere(1., 64).scale([.166, .135, .149]).translate([.008, .318, -.050]) - abaixo(.0065)
 corpo = alisa(maior(cima - tubo(linha + fora * .018 - [0, .006, 0], raio + .019) + garupa), lambda X: np.clip((.092 - cKDTree(linha).query(X)[0]) / .03, 0, 1) * np.clip((X[:, 1] - .2425) / .004, 0, 1) * np.clip((-.02 - X[:, 2]) / .03, 0, 1))
 print('volumes', {k: round(v.volume(), 5) for k, v in dict(base=tronco, rabo=rabo, tudo=S).items()})
-partes = [('tronco', malha(tronco, 1100)), ('corpo', reduz(corpo, 4600)), ('rabo', malha(rabo, 500))]
+partes = [('tronco', malha(tronco, 1100)), ('corpo', reduz(corpo, 9500 if VIRA else 4600)), ('rabo', malha(rabo, 500))]
 for n, m in partes: print(n, len(m.faces), 'fechada', m.is_watertight)
 
 # ---- ossos: nome, pai, pivo ----
@@ -43,9 +45,11 @@ WR = np.zeros((len(raboM.vertices), len(OSSOS))); WR[:, [nomes.index(f'rabo{k}')
 
 # ---- pintura: so o que ficava escondido no encontro das partes ----
 PELO, BASE = np.array([222, 101, 54.]), np.array([236, 96, 60.])
+if VIRA: BASE = np.array([192, 98, 45.])
 COSTAS = np.median(C[(P[:, 2] < -.12) & (P[:, 1] > .36) & (P[:, 1] < .46)], 0).astype(float)
 def cor(p, X, c, longe, n):
     y = X[:, 1]
+    if VIRA: return np.where(((y > .19) & (n[:, 1] > .4) & (np.hypot(X[:, 0], X[:, 2]) < .225))[:, None], BASE, c) if p == 'tronco' else np.broadcast_to(COSTAS, c.shape) if p == 'rabo' else np.where((longe | (c[:, 0] > 185) & (c[:, 1] > 60) & (c[:, 2] < 60) | (cKDTree(linha).query(X)[0] < .07) & (X[:, 2] < -.04))[:, None], COSTAS, c)
     if p == 'tronco': return np.where(((y > .19) & (n[:, 1] > .4) & (np.hypot(X[:, 0], X[:, 2]) < .225))[:, None], BASE * (.80 + .20 * np.clip((np.hypot(X[:, 0], X[:, 2]) - .10) / .07, 0, 1))[:, None], c)
     if p == 'rabo': return np.broadcast_to(COSTAS, c.shape) * (.86 + .14 * np.clip(n[:, 1:2] * 1.5 + .6, 0, 1))
     # garupa refeita: a cor media das costas, entrando aos poucos na pintura da escultura
@@ -55,11 +59,11 @@ def verde(p, X, c):
     r, g, b = c.T; f = np.clip((g / np.maximum(r, 1) - .56) / .06, 0, 1) * np.clip((.45 - b / np.maximum(r, 1)) / .12, 0, 1) * (r > 90); y = X[:, 1]
     return f * ((y < .17) if p == 'tronco' else (y > .63) & (y < .75) if p == 'corpo' else 0)
 q = ~((cKDTree(linha).query(P, workers=-1)[0] < .072) & (P[:, 2] < -.04) & (P[:, 1] > .23)) & ~((P[:, 1] > .195) & (P[:, 1] < .243) & (np.hypot(P[:, 0], P[:, 2]) < .225))      # sem o rabo colado, a garupa fica lisa
-r = assar(partes, (P[q], N[q], C[q]), saida, 'peao', cor, verde)
+r = assar(partes, (P[q], N[q], C[q]), saida, NOME, cor, verde)
 
 # ---- grava ----
 g = Glb(); base = {n: np.array(p) for n, _, p in OSSOS}; ids = {}
-raiz = g.no(name='peao', children=[]); g.j['scenes'][0]['nodes'] = [raiz]; filhos = g.j['nodes'][raiz]['children']
+raiz = g.no(name=NOME, children=[]); g.j['scenes'][0]['nodes'] = [raiz]; filhos = g.j['nodes'][raiz]['children']
 V, F, NN, UV, _ = r[0]; filhos.append(g.no(name='tronco', mesh=g.mesh(V, F, NN, UV)))
 for n, pai, p in OSSOS:
     ids[n] = g.no(name=n, translation=(base[n] - (base[pai] if pai else 0)).tolist())
@@ -69,4 +73,4 @@ A, B = r[1], r[2]; w = np.r_[W[A[4]], WR[B[4]]]; j = np.argsort(-w, 1)[:, :4]; w
 ibm = np.tile(np.eye(4, dtype=np.float32), (len(OSSOS), 1, 1)); ibm[:, 3, :3] = [-base[n] for n in nomes]
 g.j['skins'] = [dict(joints=[ids[n] for n in nomes], skeleton=ids['quadril'], inverseBindMatrices=g.acc(ibm.reshape(-1, 16), 'MAT4', 5126))]
 filhos.append(g.no(name='caramelo', skin=0, mesh=g.mesh(np.r_[A[0], B[0]], np.r_[A[1], B[1] + len(A[0])], np.r_[A[2], B[2]], np.r_[A[3], B[3]], j, ww)))
-g.grava(f'{saida}/peao.glb'); print('triangulos', sum(len(q[1]) for q in r), 'bytes', len(g.b)); print('ponta', (linha[-1] - linha[47]).round(3).tolist())
+g.grava(f'{saida}/{NOME}.glb'); print('triangulos', sum(len(q[1]) for q in r), 'bytes', len(g.b)); print('ponta', (linha[-1] - linha[47]).round(3).tolist())

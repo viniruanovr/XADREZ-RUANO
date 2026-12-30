@@ -25,6 +25,16 @@ def carregar(glb, jpg):
     assert S.status() == mf.Error.NoError, S.status()
     return S, P, mix(N).astype(np.float32), C
 
+def carregar_kit(glb, cores):
+    "peca do kit impresso: uma pele so, dividida por cor, em mm e com Z para cima. Leva para altura 1 e devolve o mesmo que carregar"
+    s = trimesh.load(glb); hx = json.load(open(cores)); alto = s.bounds[1][2]; V, F, K, o = [], [], [], 0; lado = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
+    for nome, g in s.geometry.items(): h = hx[nome.split('_')[0]]; V.append(g.vertices); F.append(g.faces + o); o += len(g.vertices); K.append(np.tile([int(h[i:i + 2], 16) for i in (1, 3, 5)], (len(g.faces), 1)))
+    k, inv = np.unique(np.round(lado(np.concatenate(V)) / alto * 1e6).astype(np.int64), axis=0, return_inverse=True); f = inv.ravel()[np.concatenate(F)]; bom = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2]); f = f[bom]; K = np.concatenate(K)[bom]
+    m = trimesh.Trimesh(k / 1e6, f, process=False); S = mf.Manifold(mf.Mesh(np.asarray(m.vertices, np.float32), f.astype(np.uint32))); assert S.status() == mf.Error.NoError, S.status()
+    ar = m.area_faces; rng = np.random.default_rng(1); n = 2_500_000; fi = rng.choice(len(f), n, p=ar / ar.sum()); u, v = rng.random(n), rng.random(n); q = u + v > 1; u[q] = 1 - u[q]; v[q] = 1 - v[q]
+    mix = lambda A: (A[f[fi, 0]] * (1 - u - v)[:, None] + A[f[fi, 1]] * u[:, None] + A[f[fi, 2]] * v[:, None]).astype(np.float32)
+    return S, mix(np.asarray(m.vertices)), mix(np.asarray(m.vertex_normals)), K[fi].astype(np.uint8)
+
 def caixa(x0, x1, y0, y1, z0, z1):
     return mf.Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
 

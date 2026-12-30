@@ -90,7 +90,7 @@ export function boot(){
  $('tip').onclick=()=>{
   if(!canHumanMove()||G.mode!=='cpu'||Clay.mode==='competitive')return;
   const m=bestMove(cur(),2);if(!m)return;
-  G.ajuda=true;G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+names[cur().bd[m.from][1]]+' de '+sqName(m.from)+' para '+sqName(m.to)
+  G.ajuda=true;G.sel=m.from;renderHL();$('statusSub').textContent='Dica: '+(cur().bd[m.from]==='bp'?'Vira-lata':names[cur().bd[m.from][1]])+' de '+sqName(m.from)+' para '+sqName(m.to)
  };
  $('replay').onclick=$('again').onclick=()=>{$('settings').close();mesa.render(steps(G.moves.at(-1)));S.pauseUntil=performance.now()+mesa.duration};
  for(const id of ['mode','qualidade','reduce','cine','fx','audio','haptic','livre']){

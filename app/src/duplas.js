@@ -22,10 +22,10 @@ const bola = () => { const a = ball(.095, '#f5ce2e', 0, 0, 0), b = mesh(G1('risc
 const tigela = () => grupo(cano(.17, .12, .09, '#c83d24', 0, .045), cano(.145, .145, .012, '#6fcfea', 0, .092));
 const meia = () => grupo(bloco('#fff1d8', 0, 0, 0, .10, .075, 1), bloco('#c83d24', 0, .002, .22, .105, .08, .10), bloco('#16845b', 0, .002, -.05, .105, .08, .10), bloco('#c83d24', 0, .002, -.32, .105, .08, .10));
 const osso = () => grupo(bloco('#fff0d2', 0, 0, 0, .19, .055, .055), ...[-.1, .1].flatMap(x => [-.032, .032].map(y => ball(.045, '#fff0d2', x, y, 0))));
-const pena = time => { const m = ball(.17, time === 'b' ? '#d8182b' : '#2a72cf', 0, 0, 0), h = bloco('#ffd24a', 0, 0, 0, .012, .012, .40); m.scale.set(.045, .016, .17); return grupo(m, h); };
+const pena = time => { const m = ball(.17, time === 'b' ? '#C8141E' : '#2560B4', 0, 0, 0), h = bloco('#ffd24a', 0, 0, 0, .012, .012, .40); m.scale.set(.045, .016, .17); return grupo(m, h); };
 // bag térmica do motoboy: quatro abas em cima, faixa refletiva e o garfo e a faca na frente; abre(0 a 1)
 function bag(time, l = .56, h = .50) {
-  const [c, d, k] = time === 'b' ? ['#d3132b', '#8e0f22', '#fff1d8'] : ['#ffcb00', '#c79200', '#2b2524'], prata = '#e9edf0', g = new THREE.Group(), t = .026; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t), bloco(prata, x * (l / 2 + .015), h * .84, z * (l / 2 + .015), x ? .006 : l + t, .035, x ? l + t : .006));
+  const [c, d, k] = time === 'b' ? ['#C8141E', '#8A0E15', '#F3E8D0'] : ['#F1B92B', '#B9861A', '#2b2524'], prata = '#e9edf0', g = new THREE.Group(), t = .026; g.add(bloco(d, 0, t / 2, 0, l, t, l)); for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.add(bloco(c, x * l / 2, h / 2, z * l / 2, x ? t : l + t, h, x ? l : t), bloco(prata, x * (l / 2 + .015), h * .84, z * (l / 2 + .015), x ? .006 : l + t, .035, x ? l + t : .006));
   const abas = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => { const q = new THREE.Group(); q.position.set(x * l / 2, h, z * l / 2); q.add(bloco(c, -x * l / 4, 0, -z * l / 4, x ? l / 2 : l - .03, t, x ? l - .03 : l / 2)); g.add(q); return { q, x, z }; });
   const f = l / 2 + .016; g.add(bloco(k, .07, h * .40, f, .028, .24, .008), bloco(k, .08, h * .52, f, .045, .12, .008), bloco(k, -.07, h * .34, f, .024, .18, .008), bloco(k, -.07, h * .50, f, .10, .024, .008)); for (const x of [-.11, -.07, -.03]) g.add(bloco(k, x, h * .60, f, .018, .09, .008));
   const ziper = bloco('#ffd24a', 0, h + .016, 0, .03, .008, l + .02); g.add(ziper);
@@ -196,7 +196,8 @@ const foguete = c => filtro(c, (w, p) => { const t = bump(w, -.2, -.1, .05, .1),
 // banho: ela abre o registro e ele sai surfando na própria poça
 const surfa = c => filtro(c, (w, p) => { const g = rampa(w, -.02, .12); p[FILTRO.i.registro + 1] += 150 * rampa(w, -.4, -.2); tampa(p, .04 * abs(sin(w * 24)) * g, 0, 9 * sin(w * 24) * g); return { l: 1.25 * sat(w / .74) ** 1.4, y: w > 0 ? .10 * sin(PI * sat(w / .2)) - FUNDO * c.alt * c.S * .6 * rampa(w, .06, .2) + .05 * abs(sin(w * 11)) * g : 0, giro: volta(c.rumo - c.yaw) * rampa(w, 0, .16), x: -.22 * g + .10 * sin(w * 11) * g, z: .10 * sin(w * 13) * g, e: max(.001, 1 - rampa(w, .54, .76)) }; });
 // dois jatos se chocam; o dele perde força, a tampa sai voando e ele gira
-function tampaVoa(c) { const f = filtroGira(c.a, c.yaw, c.S, c.lado, c.golpe), m = c.poe(grupo(cano(.15, .17, .05, '#b9582f', 0, 0), ball(.045, '#b9582f', 0, .05, 0))); return w => { if (w < -.03) c.antes(w); else f(w); if (c.a.b.osso.tampa) c.a.b.osso.tampa.scale.setScalar(w > 0 ? .001 : 1); const u = max(0, w); c.ponto(-.35 * u, .95 + 3.6 * u - 2.6 * u * u, .25 * u, m.position); m.rotation.set(w * 9, w * 14, w * 5); some(m, w < 0 ? 0 : 1 - rampa(w, .58, .78)); }; }
+function tampaVoa(c) { const f = filtroGira(c.a, c.yaw, c.S, c.lado, c.golpe), cor = c.time === 'w' ? '#C8141E' : '#F1B92B', m = c.poe(grupo(cano(.15, .17, .05, cor, 0, 0), ball(.045, cor, 0, .05, 0))); // a tampa é da cor de quem foi capturado
+  return w => { if (w < -.03) c.antes(w); else f(w); if (c.a.b.osso.tampa) c.a.b.osso.tampa.scale.setScalar(w > 0 ? .001 : 1); const u = max(0, w); c.ponto(-.35 * u, .95 + 3.6 * u - 2.6 * u * u, .25 * u, m.position); m.rotation.set(w * 9, w * 14, w * 5); some(m, w < 0 ? 0 : 1 - rampa(w, .58, .78)); }; }
 
 // ---------- partículas ----------
 // ponto de cada uma: [ao longo do golpe a partir da casa, altura, para o lado do golpe]; s = para que lado a peça sai

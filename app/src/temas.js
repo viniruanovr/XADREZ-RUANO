@@ -3,7 +3,7 @@
 // miolo e lados: o que o X da marca mostra no meio e nas quatro casas vazias (src/marca.js).
 import { Clay, guardaAjustes } from './state.js';
 
-const azulejo = { escura: '#1C4E93', clara: '#F3E8D0', flor: '#F3E8D0', miolo: '#1C4E93', moldura: '#4A2A18', friso: '#F1B92B', letra: '#FFF1D6', insinua: ['#2A5DA5', '#EADDBF'] };
+const azulejo = { escura: '#1C4E93', clara: '#F3E8D0', flor: '#F3E8D0', miolo: '#1C4E93', moldura: '#5A3623', friso: '#F1B92B', letra: '#F1B92B', rejunte: '#A59C8D', insinua: ['#2A5DA5', '#EADDBF'] };
 const praca = {
   nome: 'Praça do Caramelo', diz: 'Mesa de granilite, no fim da tarde', pecas: 'brazilian-core', foto: 'cenarios/praca-foto.webp',
   cenario: 'praca', mesa: { arquivo: 'praca', time: { w: '#F1B92B', b: '#C2182B' } }, tabuleiro: azulejo,

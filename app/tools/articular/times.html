@@ -1,0 +1,11 @@
+<!-- npm run dev e abrir /tools/articular/times.html : as seis peças dos dois times com a luz neutra. g = giro em graus; p = só estas peças (ex.: qp); s = tamanho -->
+<body style="margin:0"><script type="module">
+import * as THREE from 'three';import {loadSkin,skinPiece,skinCorrida} from '/src/skin.js';
+const q=new URLSearchParams(location.search),S=+(q.get('s')||420),P=[...(q.get('p')||'kqbnrp')],G=(q.get('g')||'0').split(',').map(Number),corre=q.has('corre');
+await loadSkin('brazilian-core');
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),C=P.length*G.length;r.setSize(C*S,2*S*1.25);document.body.append(r.domElement);r.setScissorTest(true);r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+const s=new THREE.Scene();s.background=new THREE.Color('#d8d2c6');s.add(new THREE.HemisphereLight('#FFF6E3','#A0704A',1.5));const d=new THREE.DirectionalLight('#FFF1D6',2.2);d.position.set(2,4,5);s.add(d);
+const k=new THREE.PerspectiveCamera(22,.8,.1,50);
+['w','b'].forEach((t,l)=>P.forEach((c,i)=>G.forEach((g,j)=>{const o=corre?skinCorrida(t+c):skinPiece(t+c);if(!o)return;s.add(o);const a=g*Math.PI/180,R=corre?3.6:4.4,y=corre?.35:c==='p'?.55:.78;k.position.set(Math.sin(a)*R,y+R*.22,Math.cos(a)*R);k.lookAt(0,y,0);const x=(i*G.length+j)*S,h=S*1.25;r.setViewport(x,(1-l)*h,S,h);r.setScissor(x,(1-l)*h,S,h);r.render(s,k);s.remove(o)})));
+window.ok=1;
+</script></body>

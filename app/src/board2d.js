@@ -17,7 +17,7 @@ const lugar = i => { const x = i & 7, y = i >> 3; return virado ? [7 - x, 7 - y]
 function ladrilho() {
   const cor = chapado(); let s = ''; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
     const esc = (x + y) % 2, X = x * 40, Y = y * 40, c = esc ? cor.escura : cor.clara, f = cor.insinua[esc ? 0 : 1];
-    s += `<path d="M${X} ${Y}h40v40h-40z" fill="${c}"/><path fill="${f}" d="M${X + 20} ${Y + 6}q7 7 0 14q-7-7 0-14zM${X + 20} ${Y + 34}q7-7 0-14q-7 7 0 14zM${X + 6} ${Y + 20}q7-7 14 0q-7 7-14 0zM${X + 34} ${Y + 20}q-7-7-14 0q7 7 14 0zM${X} ${Y}h8a8 8 0 0 1-8 8zM${X + 40} ${Y}h-8a8 8 0 0 0 8 8zM${X} ${Y + 40}h8a8 8 0 0 0-8-8zM${X + 40} ${Y + 40}h-8a8 8 0 0 1 8-8z"/>`;
+    s += `<path d="M${X} ${Y}h40v40h-40z" fill="${c}"/><g fill="${f}" transform="translate(${X + 20} ${Y + 20})">${[0, 90, 180, 270].map(a => `<path transform="rotate(${a})" d="M0 0Q6 6 0 12Q-6 6 0 0zM-20-14.5V-9A11 11 0 0 0-9-20H-14.5A5.5 5.5 0 0 1-20-14.5z"/><path transform="rotate(${a + 45})" d="M0 12.6Q3.2 9.9 0 7.2Q-3.2 9.9 0 12.6z"/>`).join('')}</g>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" shape-rendering="geometricPrecision">${s}</svg>`;
 }
@@ -41,7 +41,7 @@ const novo = (code, i, cl = '') => { const e = div('botao ' + code[1] + ' ' + cl
 // anima e guarda, para dar para pular tudo de uma vez
 function move(e, quadros, op) { const a = e.animate(quadros, { fill: 'backwards', ...op }); vivas.push(a); a.onfinish = () => { vivas = vivas.filter(x => x !== a); op.fim?.(); }; return a; }
 const depois = (ms, f) => { const t = setTimeout(() => { tempos.splice(tempos.indexOf(t), 1); f(); }, ms); tempos.push(t); };
-const RASTRO = { wn: '#F5C22B', bk: '#D8232F', p: '#C9743A', n: '#E0402C', b: '#2F7A45', r: '#49B8DC', q: '#EBAA3F', k: '#1F55C4' };
+const RASTRO = { wn: '#F1B92B', bk: '#C8141E', bp: '#5A3623', bq: '#35302F', p: '#C0622D', n: '#C8141E', b: '#2F7A45', r: '#49B8DC', q: '#F1B92B', k: '#1F55C4' };
 
 /* anim = [[de, para], ...] do último lance; solto = a peça foi arrastada e já está em cima da casa */
 T2.render = function (anim, _, solto) {
